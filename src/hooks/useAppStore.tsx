@@ -360,6 +360,7 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
       setPackages((items) => items.map((item) => item.id === selectedPackage.id ? { ...item, availability, status: packageAvailabilityStatus(item.status, availability) } : item))
     }
     if (!existing) setCustomers((items) => [customer, ...items])
+    else setCustomers((items) => items.map((item) => item.id === existing.id ? { ...item, name: lead.name, phone: lead.phone, email: lead.email, city: lead.city, nationality: values.nationality?.trim() || item.nationality } : item))
     setBookings((items) => [booking, ...items])
     setLeads((items) => items.map((item) => item.id === leadId ? lead : item))
     setConversionLeadId(null)

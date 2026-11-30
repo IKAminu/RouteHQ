@@ -1,4 +1,5 @@
 import { createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { Copy, X } from 'lucide-react'
 import { todayDate } from '@/lib/business'
 import { deleteLiveRecords, loadLiveStore, saveLiveStore } from '@/lib/supabaseStore'
 import { supabase } from '@/lib/supabase'
@@ -11,11 +12,14 @@ type DeletableRecordType = 'lead' | 'customer' | 'package' | 'booking' | 'travel
 type DeletableRecord = Lead | Customer | TravelPackage | Booking | Traveller | SupplierCost | DocumentRecord
 type PendingDelete = { type: DeletableRecordType; ids: string[]; records: DeletableRecord[]; timer: number }
 
+type SaveFailure = { failedAt: string; error: string; retries: number }
 type AppStore = {
   mode: AppMode
   saveNotice: string | null
-  saveError: string | null
+  saveFailure: SaveFailure | null
+  retryingSave: boolean
   retrySave: () => void
+  dismissSaveFailure: () => void
   leads: Lead[]
   customers: Customer[]
   bookings: Booking[]
@@ -89,7 +93,9 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
   const [dataError, setDataError] = useState<string | null>(null)
   const [loadRetry, setLoadRetry] = useState(0)
   const [saveNotice, setSaveNotice] = useState<string | null>(null)
-  const [saveError, setSaveError] = useState<string | null>(null)
+  const [saveFailure, setSaveFailure] = useState<SaveFailure | null>(null)
+  const [retryingSave, setRetryingSave] = useState(false)
+  const [saveErrorCopied, setSaveErrorCopied] = useState(false)
   const [saveRetry, setSaveRetry] = useState(0)
   const [undoAvailable, setUndoAvailable] = useState(false)
   const pendingDeleteRef = useRef<PendingDelete | null>(null)
@@ -140,11 +146,15 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
       saveQueue.current = saveQueue.current.catch(() => undefined).then(() => saveLiveStore(snapshot, lastSavedSnapshot.current || undefined))
         .then(() => {
           lastSavedSnapshot.current = snapshot
-          setSaveError(null)
+          setSaveFailure(null)
+          setRetryingSave(false)
+          setSaveErrorCopied(false)
           showNotice('Changes saved')
         })
         .catch((error: unknown) => {
-          setSaveError(error instanceof Error ? error.message : 'Could not save agency records to Supabase.')
+          const message = error instanceof Error ? error.message : [String((error as { message?: unknown })?.message || ''), String((error as { details?: unknown })?.details || ''), String((error as { hint?: unknown })?.hint || ''), (error as { code?: unknown })?.code ? `Code: ${String((error as { code?: unknown }).code)}` : ''].filter(Boolean).join(' · ') || 'Could not save agency records to Supabase.'
+          setSaveFailure((current) => ({ failedAt: current?.failedAt || new Date().toISOString(), error: message, retries: current?.retries || 0 }))
+          setRetryingSave(false)
           showNotice('Could not save changes')
         })
     }, 500)
@@ -414,11 +424,37 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
     setEditing(null)
   }
 
-  const retrySave = () => { setSaveError(null); setSaveRetry((attempt) => attempt + 1) }
+  const retrySave = () => {
+    if (retryingSave || !saveFailure || saveFailure.retries >= 3) return
+    setSaveFailure((current) => current ? { ...current, retries: Math.min(3, current.retries + 1) } : current)
+    setSaveErrorCopied(false)
+    setRetryingSave(true)
+    setSaveRetry((attempt) => attempt + 1)
+  }
+  const dismissSaveFailure = () => { setSaveFailure(null); setRetryingSave(false); setSaveErrorCopied(false) }
+  const copySaveError = () => {
+    if (!saveFailure || !navigator.clipboard?.writeText) return
+    const report = `RouteHQ save failure\nFailed at: ${new Date(saveFailure.failedAt).toLocaleString()}\nRetries: ${saveFailure.retries}\nError: ${saveFailure.error}`
+    void navigator.clipboard.writeText(report).then(() => setSaveErrorCopied(true)).catch(() => setSaveErrorCopied(false))
+  }
   const retryLoad = () => { setDataError(null); setDataReady(false); setLoadRetry((attempt) => attempt + 1) }
 
-  const value = useMemo(() => ({ mode, saveNotice, saveError, retrySave, leads, customers, bookings, packages, payments, travellers, supplierCosts, supplierPayments, documents, addUploadedDocument, action, setAction, actionDefaults, deleteRecords, undoAvailable, undoDelete, addRecord, editing, setEditing, updateRecord, convertLead, conversionLeadId, cancelLeadConversion, completeLeadConversion, reversePayment, voidSupplierPayment }), [mode, saveNotice, saveError, undoAvailable, leads, customers, bookings, packages, payments, travellers, supplierCosts, supplierPayments, documents, action, actionDefaults, editing, conversionLeadId])
-  return <StoreContext.Provider value={value}>{dataError ? <AppErrorScreen kind="database" detail={dataError} onRetry={retryLoad} /> : !dataReady ? (showLoadingSkeleton ? <WorkspaceSkeleton /> : <div className="workspace-loading-pending" role="status" aria-label="Loading workspace" />) : <>{saveError && <div className="data-save-error" role="alert"><div><strong>Some changes haven't reached the database.</strong><span>{saveError}</span></div><button type="button" onClick={retrySave}>Retry save</button></div>}{children}</>}</StoreContext.Provider>
+  const value = useMemo(() => ({ mode, saveNotice, saveFailure, retryingSave, retrySave, dismissSaveFailure, leads, customers, bookings, packages, payments, travellers, supplierCosts, supplierPayments, documents, addUploadedDocument, action, setAction, actionDefaults, deleteRecords, undoAvailable, undoDelete, addRecord, editing, setEditing, updateRecord, convertLead, conversionLeadId, cancelLeadConversion, completeLeadConversion, reversePayment, voidSupplierPayment }), [mode, saveNotice, saveFailure, retryingSave, undoAvailable,] leads, customers, bookings, packages, payments, travellers, supplierCosts, supplierPayments, documents, action, actionDefaults, editing, conversionLeadId])
+  return <StoreContext.Provider value={value}>{dataError ? <AppErrorScreen kind="database" detail={dataError} onRetry={retryLoad} /> : !dataReady ? (showLoadingSkeleton ? <WorkspaceSkeleton /> : <div className="workspace-loading-pending" role="status" aria-label="Loading workspace" />) : <>{saveFailure && <div className="data-save-error" role="alert" aria-live="assertive">
+    <div className="data-save-error-message">
+      <strong>{saveFailure.retries >= 3 ? 'Saving failed' : 'Last save failed'}</strong>
+      <span>{saveFailure.retries >= 3
+        ? 'Your changes could not be saved after three retries. Contact support and include the error below.'
+        : `Your latest changes have not been saved. Failed ${new Date(saveFailure.failedAt).toLocaleString()}.`}</span>
+      {saveFailure.retries >= 3 && <pre className="data-save-error-detail">{saveFailure.error}</pre>}
+    </div>
+    <div className="data-save-error-actions">
+      {saveFailure.retries < 3
+        ? <button type="button" onClick={retrySave} disabled={retryingSave}>{retryingSave ? 'Retrying…' : 'Retry'}</button>
+        : <button type="button" onClick={copySaveError}><Copy size={14} /> {saveErrorCopied ? 'Copied' : 'Copy error'}</button>}
+      <button className="data-save-dismiss" type="button" onClick={dismissSaveFailure} aria-label="Dismiss save notification" title="Dismiss"><X size={16} /></button>
+    </div>
+  </div>}{children}</>}</StoreContext.Provider>
 }
 
 export const useAppStore = () => {

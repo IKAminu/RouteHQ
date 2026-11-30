@@ -20,6 +20,7 @@ type AppStore = {
   retryingSave: boolean
   retrySave: () => void
   dismissSaveFailure: () => void
+  copySaveError: () => void
   leads: Lead[]
   customers: Customer[]
   bookings: Booking[]
@@ -439,22 +440,8 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
   }
   const retryLoad = () => { setDataError(null); setDataReady(false); setLoadRetry((attempt) => attempt + 1) }
 
-  const value = useMemo(() => ({ mode, saveNotice, saveFailure, retryingSave, retrySave, dismissSaveFailure, leads, customers, bookings, packages, payments, travellers, supplierCosts, supplierPayments, documents, addUploadedDocument, action, setAction, actionDefaults, deleteRecords, undoAvailable, undoDelete, addRecord, editing, setEditing, updateRecord, convertLead, conversionLeadId, cancelLeadConversion, completeLeadConversion, reversePayment, voidSupplierPayment }), [mode, saveNotice, saveFailure, retryingSave, undoAvailable, leads, customers, bookings, packages, payments, travellers, supplierCosts, supplierPayments, documents, action, actionDefaults, editing, conversionLeadId])
-  return <StoreContext.Provider value={value}>{dataError ? <AppErrorScreen kind="database" detail={dataError} onRetry={retryLoad} /> : !dataReady ? (showLoadingSkeleton ? <WorkspaceSkeleton /> : <div className="workspace-loading-pending" role="status" aria-label="Loading workspace" />) : <>{saveFailure && <div className="data-save-error" role="alert" aria-live="assertive">
-    <div className="data-save-error-message">
-      <strong>{saveFailure.retries >= 3 ? 'Saving failed' : 'Last save failed'}</strong>
-      <span>{saveFailure.retries >= 3
-        ? 'Your changes could not be saved after three retries. Contact support and include the error below.'
-        : `Your latest changes have not been saved. Failed ${new Date(saveFailure.failedAt).toLocaleString()}.`}</span>
-      {saveFailure.retries >= 3 && <pre className="data-save-error-detail">{saveFailure.error}</pre>}
-    </div>
-    <div className="data-save-error-actions">
-      {saveFailure.retries < 3
-        ? <button type="button" onClick={retrySave} disabled={retryingSave}>{retryingSave ? 'Retrying…' : 'Retry'}</button>
-        : <button type="button" onClick={copySaveError}><Copy size={14} /> {saveErrorCopied ? 'Copied' : 'Copy error'}</button>}
-      <button className="data-save-dismiss" type="button" onClick={dismissSaveFailure} aria-label="Dismiss save notification" title="Dismiss"><X size={16} /></button>
-    </div>
-  </div>}{children}</>}</StoreContext.Provider>
+  const value = useMemo(() => ({ mode, saveNotice, saveFailure, retryingSave, retrySave, dismissSaveFailure, copySaveError, leads, customers, bookings, packages, payments, travellers, supplierCosts, supplierPayments, documents, addUploadedDocument, action, setAction, actionDefaults, deleteRecords, undoAvailable, undoDelete, addRecord, editing, setEditing, updateRecord, convertLead, conversionLeadId, cancelLeadConversion, completeLeadConversion, reversePayment, voidSupplierPayment }), [mode, saveNotice, saveFailure, retryingSave, copySaveError, undoAvailable, leads, customers, bookings, packages, payments, travellers, supplierCosts, supplierPayments, documents, action, actionDefaults, editing, conversionLeadId])
+  return <StoreContext.Provider value={value}>{dataError ? <AppErrorScreen kind="database" detail={dataError} onRetry={retryLoad} /> : !dataReady ? (showLoadingSkeleton ? <WorkspaceSkeleton /> : <div className="workspace-loading-pending" role="status" aria-label="Loading workspace" />) : children}</StoreContext.Provider>
 }
 
 export const useAppStore = () => {

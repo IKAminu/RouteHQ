@@ -38,6 +38,7 @@ type AppStore = {
   updateRecord: (type: QuickActionType, recordId: string, values: Record<string, string>) => void
   convertLead: (leadId: string) => void
   conversionLeadId: string | null
+  cancelLeadConversion: () => void
   completeLeadConversion: (leadId: string, values: Record<string, string>) => void
   reversePayment: (paymentId: string, reason: string) => void
   voidSupplierPayment: (paymentId: string, reason: string) => void
@@ -324,6 +325,8 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
     if (lead && lead.status !== 'Converted' && lead.status !== 'Lost') setConversionLeadId(leadId)
   }
 
+  const cancelLeadConversion = () => setConversionLeadId(null)
+
   const completeLeadConversion = (leadId: string, values: Record<string, string>) => {
     const original = leads.find((item) => item.id === leadId)
     if (!original || original.status === 'Converted' || original.status === 'Lost') return
@@ -413,7 +416,7 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
   const retrySave = () => { setSaveError(null); setSaveRetry((attempt) => attempt + 1) }
   const retryLoad = () => { setDataError(null); setDataReady(false); setLoadRetry((attempt) => attempt + 1) }
 
-  const value = useMemo(() => ({ mode, saveNotice, saveError, retrySave, leads, customers, bookings, packages, payments, travellers, supplierCosts, supplierPayments, documents, addUploadedDocument, action, setAction, actionDefaults, deleteRecords, undoAvailable, undoDelete, addRecord, editing, setEditing, updateRecord, convertLead, conversionLeadId, completeLeadConversion, reversePayment, voidSupplierPayment }), [mode, saveNotice, saveError, undoAvailable, leads, customers, bookings, packages, payments, travellers, supplierCosts, supplierPayments, documents, action, actionDefaults, editing, conversionLeadId])
+  const value = useMemo(() => ({ mode, saveNotice, saveError, retrySave, leads, customers, bookings, packages, payments, travellers, supplierCosts, supplierPayments, documents, addUploadedDocument, action, setAction, actionDefaults, deleteRecords, undoAvailable, undoDelete, addRecord, editing, setEditing, updateRecord, convertLead, conversionLeadId, cancelLeadConversion, completeLeadConversion, reversePayment, voidSupplierPayment }), [mode, saveNotice, saveError, undoAvailable, leads, customers, bookings, packages, payments, travellers, supplierCosts, supplierPayments, documents, action, actionDefaults, editing, conversionLeadId])
   return <StoreContext.Provider value={value}>{dataError ? <AppErrorScreen kind="database" detail={dataError} onRetry={retryLoad} /> : !dataReady ? (showLoadingSkeleton ? <WorkspaceSkeleton /> : <div className="workspace-loading-pending" role="status" aria-label="Loading workspace" />) : <>{saveError && <div className="data-save-error" role="alert"><div><strong>Some changes haven't reached the database.</strong><span>{saveError}</span></div><button type="button" onClick={retrySave}>Retry save</button></div>}{children}</>}</StoreContext.Provider>
 }
 

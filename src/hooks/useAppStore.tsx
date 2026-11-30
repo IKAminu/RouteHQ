@@ -36,7 +36,9 @@ type AppStore = {
   editing: { type: QuickActionType; id: string } | null
   setEditing: (value: { type: QuickActionType; id: string } | null) => void
   updateRecord: (type: QuickActionType, recordId: string, values: Record<string, string>) => void
-  convertLead: (leadId: string, values?: Record<string, string>) => void
+  convertLead: (leadId: string) => void
+  conversionLeadId: string | null
+  completeLeadConversion: (leadId: string, values: Record<string, string>) => void
   reversePayment: (paymentId: string, reason: string) => void
   voidSupplierPayment: (paymentId: string, reason: string) => void
 }
@@ -187,6 +189,7 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
   const [actionDefaults, setActionDefaults] = useState<Record<string, string>>({})
   const setAction = (nextAction: QuickActionType | null, defaults: Record<string, string> = {}) => { setActionState(nextAction); setActionDefaults(nextAction ? defaults : {}) }
   const [editing, setEditing] = useState<{ type: QuickActionType; id: string } | null>(null)
+  const [conversionLeadId, setConversionLeadId] = useState<string | null>(null)
 
   const addRecord = (type: QuickActionType, values: Record<string, string>) => {
     if (type === 'document') setDocuments((items) => [{ id: id(), name: values.name, category: values.category, relatedType: values.relatedType as DocumentRecord['relatedType'], relatedReference: values.relatedReference, url: values.url, recordedAt: today(), status: values.status as DocumentRecord['status'] }, ...items])
@@ -316,26 +319,48 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
     showNotice('Records removed', 7000)
   }
 
-  const convertLead = (leadId: string, values: Record<string, string> = {}) => {
+  const convertLead = (leadId: string) => {
+    const lead = leads.find((item) => item.id === leadId)
+    if (lead && lead.status !== 'Converted' && lead.status !== 'Lost') setConversionLeadId(leadId)
+  }
+
+  const completeLeadConversion = (leadId: string, values: Record<string, string>) => {
     const original = leads.find((item) => item.id === leadId)
-    if (!original) return
-    const lead = { ...original, name: values.name ?? original.name, phone: values.phone ?? original.phone, email: values.email ?? original.email, city: values.city ?? original.city, status: 'Converted' as const }
+    if (!original || original.status === 'Converted' || original.status === 'Lost') return
+    const partySize = Number(values.partySize || original.groupSize || 1)
+    const agreedPrice = Number(values.agreedPrice)
+    const paymentAmount = Number(values.paymentAmount || 0)
+    const selectedPackage = values.packageId ? packages.find((item) => item.id === values.packageId) : undefined
+    const bookingStatus = (values.bookingStatus || 'Pending Confirmation') as Booking['status']
+    if (!Number.isInteger(partySize) || partySize < 1 || !Number.isFinite(agreedPrice) || agreedPrice <= 0) return
+    if (!values.departureDate || !values.returnDate || values.returnDate <= values.departureDate) return
+    if (values.packageId && (!selectedPackage || selectedPackage.status !== 'Active' || (selectedPackage.availability != null && selectedPackage.availability < partySize))) return
+    if (!Number.isFinite(paymentAmount) || paymentAmount < 0 || paymentAmount > agreedPrice) return
+    const lead: Lead = { ...original, name: values.name?.trim() || original.name, phone: values.phone?.trim() || original.phone, email: values.email?.trim() || undefined, city: values.city?.trim() || original.city, status: 'Converted' }
     const existing = customers.find((customer) => customer.leadId === leadId)
-    if (!existing) {
-      const customer: Customer = {
-        id: id(),
-        reference: reference('CUS'),
-        name: lead.name,
-        phone: lead.phone,
-        email: lead.email,
-        nationality: 'Nigerian',
-        city: lead.city,
-        leadId,
-        createdAt: today(),
-      }
-      setCustomers((items) => [customer, ...items])
+    const customer: Customer = existing || { id: id(), reference: reference('CUS'), name: lead.name, phone: lead.phone, email: lead.email, nationality: values.nationality?.trim() || 'Nigerian', city: lead.city, leadId, createdAt: today() }
+    const bookingId = id()
+    const booking: Booking = {
+      id: bookingId, reference: `BKG-${today().slice(0, 4)}-${crypto.randomUUID().slice(0, 8).toUpperCase()}`,
+      customerId: customer.id, packageId: selectedPackage?.id, packageName: selectedPackage?.name || values.packageName?.trim() || lead.service,
+      agreedPrice, partySize, currency: 'NGN', bookingDate: today(), departureDate: values.departureDate, returnDate: values.returnDate, status: bookingStatus,
     }
-    setLeads((items) => items.map((item) => item.id === leadId ? { ...lead } : item))
+    if (paymentAmount > 0) {
+      const payment: Payment = { id: id(), reference: reference('PAY'), bookingId, customerId: customer.id, packageId: selectedPackage?.id,
+        purpose: `${booking.packageName} booking payment`, amount: paymentAmount, date: values.paymentDate || today(),
+        method: (values.paymentMethod || 'Bank Transfer') as Payment['method'], status: (values.paymentStatus || 'Confirmed') as Payment['status'],
+        transactionReference: values.transactionReference?.trim() || undefined }
+      setPayments((items) => [payment, ...items])
+    }
+    if (selectedPackage && bookingReservesPlaces(bookingStatus) && selectedPackage.availability != null) {
+      const availability = selectedPackage.availability - partySize
+      setPackages((items) => items.map((item) => item.id === selectedPackage.id ? { ...item, availability, status: packageAvailabilityStatus(item.status, availability) } : item))
+    }
+    if (!existing) setCustomers((items) => [customer, ...items])
+    setBookings((items) => [booking, ...items])
+    setLeads((items) => items.map((item) => item.id === leadId ? lead : item))
+    setConversionLeadId(null)
+    showNotice('Lead converted and booking created')
   }
 
   const reversePayment = (paymentId: string, reason: string) => {
@@ -388,7 +413,7 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
   const retrySave = () => { setSaveError(null); setSaveRetry((attempt) => attempt + 1) }
   const retryLoad = () => { setDataError(null); setDataReady(false); setLoadRetry((attempt) => attempt + 1) }
 
-  const value = useMemo(() => ({ mode, saveNotice, saveError, retrySave, leads, customers, bookings, packages, payments, travellers, supplierCosts, supplierPayments, documents, addUploadedDocument, action, setAction, actionDefaults, deleteRecords, undoAvailable, undoDelete, addRecord, editing, setEditing, updateRecord, convertLead, reversePayment, voidSupplierPayment }), [mode, saveNotice, saveError, undoAvailable, leads, customers, bookings, packages, payments, travellers, supplierCosts, supplierPayments, documents, action, actionDefaults, editing])
+  const value = useMemo(() => ({ mode, saveNotice, saveError, retrySave, leads, customers, bookings, packages, payments, travellers, supplierCosts, supplierPayments, documents, addUploadedDocument, action, setAction, actionDefaults, deleteRecords, undoAvailable, undoDelete, addRecord, editing, setEditing, updateRecord, convertLead, conversionLeadId, completeLeadConversion, reversePayment, voidSupplierPayment }), [mode, saveNotice, saveError, undoAvailable, leads, customers, bookings, packages, payments, travellers, supplierCosts, supplierPayments, documents, action, actionDefaults, editing, conversionLeadId])
   return <StoreContext.Provider value={value}>{dataError ? <AppErrorScreen kind="database" detail={dataError} onRetry={retryLoad} /> : !dataReady ? (showLoadingSkeleton ? <WorkspaceSkeleton /> : <div className="workspace-loading-pending" role="status" aria-label="Loading workspace" />) : <>{saveError && <div className="data-save-error" role="alert"><div><strong>Some changes haven't reached the database.</strong><span>{saveError}</span></div><button type="button" onClick={retrySave}>Retry save</button></div>}{children}</>}</StoreContext.Provider>
 }
 

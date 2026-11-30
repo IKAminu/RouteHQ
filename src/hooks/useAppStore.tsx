@@ -278,7 +278,6 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
     } catch (error) {
       restorePendingDelete(pending)
       setUndoAvailable(false)
-      setSaveError(error instanceof Error ? error.message : 'Could not delete the selected records.')
       showNotice('Could not delete records')
     }
   }

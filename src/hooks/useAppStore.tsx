@@ -18,6 +18,7 @@ type AppStore = {
   saveNotice: string | null
   saveFailure: SaveFailure | null
   retryingSave: boolean
+  saveErrorCopied: boolean
   retrySave: () => void
   dismissSaveFailure: () => void
   copySaveError: () => void
@@ -440,7 +441,7 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
   }
   const retryLoad = () => { setDataError(null); setDataReady(false); setLoadRetry((attempt) => attempt + 1) }
 
-  const value = useMemo(() => ({ mode, saveNotice, saveFailure, retryingSave, retrySave, dismissSaveFailure, copySaveError, leads, customers, bookings, packages, payments, travellers, supplierCosts, supplierPayments, documents, addUploadedDocument, action, setAction, actionDefaults, deleteRecords, undoAvailable, undoDelete, addRecord, editing, setEditing, updateRecord, convertLead, conversionLeadId, cancelLeadConversion, completeLeadConversion, reversePayment, voidSupplierPayment }), [mode, saveNotice, saveFailure, retryingSave, copySaveError, undoAvailable, leads, customers, bookings, packages, payments, travellers, supplierCosts, supplierPayments, documents, action, actionDefaults, editing, conversionLeadId])
+  const value = useMemo(() => ({ mode, saveNotice, saveFailure, retryingSave, saveErrorCopied, retrySave, dismissSaveFailure, copySaveError, leads, customers, bookings, packages, payments, travellers, supplierCosts, supplierPayments, documents, addUploadedDocument, action, setAction, actionDefaults, deleteRecords, undoAvailable, undoDelete, addRecord, editing, setEditing, updateRecord, convertLead, conversionLeadId, cancelLeadConversion, completeLeadConversion, reversePayment, voidSupplierPayment }), [mode, saveNotice, saveFailure, retryingSave, saveErrorCopied, copySaveError, undoAvailable, leads, customers, bookings, packages, payments, travellers, supplierCosts, supplierPayments, documents, action, actionDefaults, editing, conversionLeadId])
   return <StoreContext.Provider value={value}>{dataError ? <AppErrorScreen kind="database" detail={dataError} onRetry={retryLoad} /> : !dataReady ? (showLoadingSkeleton ? <WorkspaceSkeleton /> : <div className="workspace-loading-pending" role="status" aria-label="Loading workspace" />) : children}</StoreContext.Provider>
 }
 

@@ -152,7 +152,8 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
           showNotice('Changes saved')
         })
         .catch((error: unknown) => {
-          const message = error instanceof Error ? error.message : [String((error as { message?: unknown })?.message || ''), String((error as { details?: unknown })?.details || ''), String((error as { hint?: unknown })?.hint || ''), (error as { code?: unknown })?.code ? `Code: ${String((error as { code?: unknown }).code)}` : ''].filter(Boolean).join(' · ') || 'Could not save agency records to Supabase.'
+          const saveError = error as { message?: unknown; details?: unknown; hint?: unknown; code?: unknown }
+          const message = [String(saveError?.message || ''), String(saveError?.details || ''), String(saveError?.hint || ''), saveError?.code ? `Code: ${String(saveError.code)}` : ''].filter(Boolean).join(' · ') || 'Could not save agency records to Supabase.'
           setSaveFailure((current) => ({ failedAt: current?.failedAt || new Date().toISOString(), error: message, retries: current?.retries || 0 }))
           setRetryingSave(false)
           showNotice('Could not save changes')

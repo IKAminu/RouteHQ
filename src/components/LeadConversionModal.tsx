@@ -11,13 +11,14 @@ export function LeadConversionModal() {
   const [packageId, setPackageId] = useState('')
   const [price, setPrice] = useState('')
   const [paymentAmount, setPaymentAmount] = useState('0')
+  const [paymentStatus, setPaymentStatus] = useState<'Confirmed' | 'Pending'>('Confirmed')
   const [error, setError] = useState('')
   const selectedPackage = packages.find((item) => item.id === packageId)
   const [busy, setBusy] = useState(false)
   const initialParty = String(lead?.groupSize || 1)
   const defaultDeparture = lead?.preferredDepartureDate || ''
   const paid = Number(paymentAmount || 0)
-  const remaining = Math.max(0, Number(price || 0) - (Number.isFinite(paid) && paid > 0 ? paid : 0))
+  const remaining = Math.max(0, Number(price || 0) - (Number.isFinite(paid) && paymentStatus === 'Confirmed' ? paid : 0))
   const close = () => { setError(''); cancelLeadConversion() }
 
   if (!conversionLeadId || !lead) return null
@@ -64,10 +65,10 @@ export function LeadConversionModal() {
       {paid > 0 && <>
         <Field label="Payment date"><Input name="paymentDate" type="date" defaultValue={todayDate()} required /></Field>
         <Field label="Payment method"><Select name="paymentMethod" defaultValue="Bank Transfer"><option>Bank Transfer</option><option>Cash</option><option>POS</option><option>Other</option></Select></Field>
-        <Field label="Payment status"><Select name="paymentStatus" defaultValue="Confirmed"><option>Confirmed</option><option>Pending</option></Select></Field>
+        <Field label="Payment status"><Select name="paymentStatus" value={paymentStatus} onChange={(event) => setPaymentStatus(event.target.value as 'Confirmed' | 'Pending')}><option>Confirmed</option><option>Pending</option></Select></Field>
         <Field label="Transaction reference (optional)"><Input name="transactionReference" /></Field>
       </>}
-      <div className="conversion-summary"><div><span>Agreed price</span><strong>{money(Number(price || 0))}</strong></div><div><span>Initial payment</span><strong>{money(Number.isFinite(paid) ? paid : 0)}</strong></div><div><span>Balance if confirmed</span><strong>{money(remaining)}</strong></div></div>
+      <div className="conversion-summary"><div><span>Agreed price</span><strong>{money(Number(price || 0))}</strong></div><div><span>Initial payment</span><strong>{money(Number.isFinite(paid) ? paid : 0)}</strong></div><div><span>Outstanding balance</span><strong>{money(remaining)}</strong></div></div>
       {error && <p className="form-error" role="alert">{error}</p>}
       <div className="form-actions"><Button type="submit" disabled={busy}>{busy ? 'Creating records…' : 'Create customer & booking'}</Button></div>
     </form>

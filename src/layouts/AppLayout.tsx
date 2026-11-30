@@ -37,7 +37,7 @@ export function AppLayout() {
   const quickActionsRef = useRef<HTMLDivElement>(null)
   const mobileQuickActionsRef = useRef<HTMLDivElement>(null)
   const navigate = useNavigate()
-  const { mode, saveNotice, saveFailure, retryingSave, retrySave, dismissSaveFailure, copySaveError, undoAvailable, undoDelete, leads, customers, bookings, travellers, supplierCosts, setAction, conversionLeadId } = useAppStore()
+  const { mode, saveNotice, saveFailure, retryingSave, saveErrorCopied, retrySave, dismissSaveFailure, copySaveError, undoAvailable, undoDelete, leads, customers, bookings, travellers, supplierCosts, setAction, conversionLeadId } = useAppStore()
 
   useEffect(() => {
     let active = true
@@ -168,7 +168,7 @@ export function AppLayout() {
         <div className="data-save-error-actions">
           {saveFailure.retries < 3
             ? <button type="button" onClick={retrySave} disabled={retryingSave}>{retryingSave ? 'Retrying…' : 'Retry'}</button>
-            : <button type="button" onClick={copySaveError}><Copy size={14} /> {saveFailure ? 'Copy error' : 'Copy error'}</button>}
+            : <button type="button" onClick={copySaveError}><Copy size={14} /> {saveErrorCopied ? 'Copied' : 'Copy error'}</button>}
           <button className="data-save-dismiss" type="button" onClick={dismissSaveFailure} aria-label="Dismiss save notification" title="Dismiss"><X size={16} /></button>
         </div>
       </div>}

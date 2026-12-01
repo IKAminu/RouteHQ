@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { NavLink, Outlet, useNavigate } from 'react-router'
-import { Bell, BookOpen, Copy, BriefcaseBusiness, CalendarCheck, CheckCircle2, ChevronDown, CircleDollarSign, CreditCard, LayoutDashboard, LoaderCircle, LogOut, Menu, Package, Plus, Settings, ShieldCheck, StickyNote, UserPlus, Users, WalletCards, X } from 'lucide-react'
+import { Bell, BookOpen, BriefcaseBusiness, CalendarCheck, CheckCircle2, ChevronDown, CircleDollarSign, CreditCard, LayoutDashboard, LoaderCircle, LogOut, Menu, Package, Plus, Settings, ShieldCheck, StickyNote, UserPlus, Users, WalletCards, X } from 'lucide-react'
 import { supabase } from '@/lib/supabase'
 import { useAppStore } from '@/hooks/useAppStore'
 import { Button, IconButton } from '@/components/ui'
@@ -37,7 +37,7 @@ export function AppLayout() {
   const quickActionsRef = useRef<HTMLDivElement>(null)
   const mobileQuickActionsRef = useRef<HTMLDivElement>(null)
   const navigate = useNavigate()
-  const { mode, saveNotice, saveFailure, retryingSave, saveErrorCopied, retrySave, dismissSaveFailure, copySaveError, undoAvailable, undoDelete, leads, customers, bookings, travellers, supplierCosts, setAction, conversionLeadId } = useAppStore()
+  const { mode, saveNotice, undoAvailable, undoDelete, leads, customers, bookings, travellers, supplierCosts, setAction, conversionLeadId } = useAppStore()
 
   useEffect(() => {
     let active = true
@@ -157,21 +157,6 @@ export function AppLayout() {
           </div>
         </div>
       </header>
-      {saveFailure && <div className="data-save-error" role="alert" aria-live="assertive">
-        <div className="data-save-error-message">
-          <strong>{saveFailure.retries >= 3 ? 'Saving failed' : 'Last save failed'}</strong>
-          <span>{saveFailure.retries >= 3
-            ? 'Your changes could not be saved after three retries. Contact support and include the error below.'
-            : `Your latest changes have not been saved. Failed ${new Date(saveFailure.failedAt).toLocaleString()}.`}</span>
-          {saveFailure.retries >= 3 && <pre className="data-save-error-detail">{saveFailure.error}</pre>}
-        </div>
-        <div className="data-save-error-actions">
-          {saveFailure.retries < 3
-            ? <button type="button" onClick={retrySave} disabled={retryingSave}>{retryingSave ? 'Retrying…' : 'Retry'}</button>
-            : <button type="button" onClick={copySaveError}><Copy size={14} /> {saveErrorCopied ? 'Copied' : 'Copy error'}</button>}
-          <button className="data-save-dismiss" type="button" onClick={dismissSaveFailure} aria-label="Dismiss save notification" title="Dismiss"><X size={16} /></button>
-        </div>
-      </div>}
       <main id="main-content" tabIndex={-1}><Outlet /></main>
     </div>
     <div className={`mobile-quick-actions ${quickActionsOpen ? 'is-open' : ''}`} ref={mobileQuickActionsRef}><div className="mobile-quick-menu" aria-hidden={!quickActionsOpen}>{primaryQuickActions.map(({ type, label, icon: Icon }, index) => <button className={`mobile-quick-option mobile-quick-option-${index + 1}`} key={type} type="button" tabIndex={quickActionsOpen ? 0 : -1} onClick={() => { setAction(type); setQuickActionsOpen(false) }}><Icon size={17} /><span>{label}</span></button>)}</div><button className="mobile-fab" aria-label={quickActionsOpen ? "Close quick actions" : "Open quick actions"} aria-expanded={quickActionsOpen} onClick={() => setQuickActionsOpen((open) => !open)}><Plus size={22} /></button></div>

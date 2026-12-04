@@ -473,32 +473,18 @@
 .route-error-actions button:focus-visible { outline: 3px solid var(--color-brand-100); outline-offset: 2px; }
 
 
-/* Persistent recovery notice for unsaved live changes */
-.data-save-error {
-  position: sticky;
-  top: 4.5rem;
-  z-index: 28;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 1rem;
-  border-bottom: 1px solid #f0d1c2;
-  background: #fff8f3;
-  padding: .8rem 1.25rem;
-  color: #713d25;
-}
-.data-save-error > div { display: grid; gap: .15rem; min-width: 0; }
-.data-save-error strong { font-size: .76rem; }
-.data-save-error span { color: #8b6551; font-size: .7rem; overflow-wrap: anywhere; }
-.data-save-error button { flex: none; min-height: 2.3rem; border: 1px solid #e8b99e; border-radius: .45rem; background: var(--color-surface); padding: .45rem .75rem; color: #8a431c; font-size: .73rem; font-weight: 700; }
-.data-save-error button:hover { background: #fff0e6; }
-.data-save-error button:focus-visible { outline: 3px solid var(--color-brand-100); outline-offset: 2px; }
-@media (max-width: 640px) {
-  .data-save-error { align-items: flex-start; padding: .7rem .85rem; gap: .65rem; }
-  .data-save-error button { min-height: 2.5rem; }
-}
-
-
+/* Save failure actions stay inside the existing save toast. */
+.save-toast-expanded { display:grid; grid-template-columns:auto minmax(0,1fr); align-items:start; gap:.55rem .7rem; max-width:min(25rem,calc(100vw - 2rem)); padding:.95rem 1rem; }
+.save-toast-copy { display:grid; gap:.22rem; min-width:0; }
+.save-toast-copy strong { font-size:.78rem; }
+.save-toast-copy span { color:#8b6551; font-size:.7rem; line-height:1.45; font-weight:450; overflow-wrap:anywhere; }
+.save-toast-actions { grid-column:2; display:flex; align-items:center; gap:.45rem; }
+.save-toast-actions button { min-height:1.9rem; border:1px solid #e8b99e; border-radius:999px; background:#fff0e6; padding:.28rem .8rem; color:#8a431c; font-size:.7rem; font-weight:700; }
+.save-toast-actions .save-toast-dismiss { display:grid; width:1.9rem; place-items:center; border-color:transparent; background:transparent; padding:0; color:#8b6551; }
+.save-toast-expanded { animation:toast-expand .22s ease-out both; }
+@keyframes toast-expand { from { opacity:0; transform:translateY(.45rem) scale(.985); } to { opacity:1; transform:translateY(0) scale(1); } }
+@media(max-width:640px){.save-toast-expanded{left:max(.85rem,env(safe-area-inset-left));bottom:max(.85rem,env(safe-area-inset-bottom));max-width:calc(100vw - 1.7rem)}}
+@media(prefers-reduced-motion:reduce){.save-toast-expanded{animation:none}}
 /* Keyboard access and consistent mobile touch targets */
 .skip-link {
   position: fixed;

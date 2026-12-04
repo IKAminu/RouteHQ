@@ -16,6 +16,7 @@ type AppStore = {
   saveNotice: string | null
   saveError: string | null
   retrySave: () => void
+  dismissSaveNotice: () => void
   leads: Lead[]
   customers: Customer[]
   bookings: Booking[]
@@ -95,6 +96,8 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
   const pendingDeleteRef = useRef<PendingDelete | null>(null)
   const saveQueue = useRef<Promise<void>>(Promise.resolve())
   const lastSavedSnapshot = useRef<Awaited<ReturnType<typeof loadLiveStore>> | null>(null)
+  const failedSnapshotRef = useRef<Awaited<ReturnType<typeof loadLiveStore>> | null>(null)
+  const latestSnapshotRef = useRef<Awaited<ReturnType<typeof loadLiveStore>> | null>(null)
   const skipNextSave = useRef(false)
   const noticeTimer = useRef<number | undefined>(undefined)
   const showNotice = (message: string, duration = 2600) => {
@@ -134,18 +137,21 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
     if (!dataReady || dataError) return
     if (skipNextSave.current) { skipNextSave.current = false; return }
     const snapshot = { leads, customers, packages, bookings, travellers, payments, supplierCosts, supplierPayments, documents }
+    latestSnapshotRef.current = snapshot
     const timer = window.setTimeout(() => {
       showNotice('Saving changes…')
       // Serialize full snapshots so an older, slower save cannot overwrite a newer one.
       saveQueue.current = saveQueue.current.catch(() => undefined).then(() => saveLiveStore(snapshot, lastSavedSnapshot.current || undefined))
         .then(() => {
           lastSavedSnapshot.current = snapshot
+          failedSnapshotRef.current = null
           setSaveError(null)
           showNotice('Changes saved')
         })
         .catch((error: unknown) => {
+          failedSnapshotRef.current = snapshot
           setSaveError(error instanceof Error ? error.message : 'Could not save agency records to Supabase.')
-          showNotice('Could not save changes')
+          showNotice('Could not save changes', 5200)
         })
     }, 500)
     return () => window.clearTimeout(timer)
@@ -414,11 +420,38 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
     setEditing(null)
   }
 
-  const retrySave = () => { setSaveError(null); setSaveRetry((attempt) => attempt + 1) }
+  const retrySave = () => {
+    const pending = failedSnapshotRef.current
+    if (!pending) return
+    setSaveError(null)
+    showNotice('Saving changes…')
+    saveQueue.current = saveQueue.current.catch(() => undefined).then(() => saveLiveStore(pending, lastSavedSnapshot.current || undefined))
+      .then(async () => {
+        lastSavedSnapshot.current = pending
+        failedSnapshotRef.current = null
+        const latest = latestSnapshotRef.current
+        const differs = Boolean(latest && Object.keys(pending).some((key) => latest[key as keyof typeof pending] !== pending[key as keyof typeof pending]))
+        if (latest && differs) {
+          await saveLiveStore(latest, lastSavedSnapshot.current)
+          lastSavedSnapshot.current = latest
+        }
+        setSaveError(null)
+        showNotice('Changes saved')
+      })
+      .catch((error: unknown) => {
+        failedSnapshotRef.current = latestSnapshotRef.current || pending
+        setSaveError(error instanceof Error ? error.message : 'Could not save agency records to Supabase.')
+        showNotice('Could not save changes', 5200)
+      })
+  }
+  const dismissSaveNotice = () => {
+    if (noticeTimer.current) window.clearTimeout(noticeTimer.current)
+    setSaveNotice(null)
+  }
   const retryLoad = () => { setDataError(null); setDataReady(false); setLoadRetry((attempt) => attempt + 1) }
 
-  const value = useMemo(() => ({ mode, saveNotice, saveError, retrySave, leads, customers, bookings, packages, payments, travellers, supplierCosts, supplierPayments, documents, addUploadedDocument, action, setAction, actionDefaults, deleteRecords, undoAvailable, undoDelete, addRecord, editing, setEditing, updateRecord, convertLead, conversionLeadId, cancelLeadConversion, completeLeadConversion, reversePayment, voidSupplierPayment }), [mode, saveNotice, saveError, undoAvailable, leads, customers, bookings, packages, payments, travellers, supplierCosts, supplierPayments, documents, action, actionDefaults, editing, conversionLeadId])
-  return <StoreContext.Provider value={value}>{dataError ? <AppErrorScreen kind="database" detail={dataError} onRetry={retryLoad} /> : !dataReady ? (showLoadingSkeleton ? <WorkspaceSkeleton /> : <div className="workspace-loading-pending" role="status" aria-label="Loading workspace" />) : <>{saveError && <div className="data-save-error" role="alert"><div><strong>Some changes haven't reached the database.</strong><span>{saveError}</span></div><button type="button" onClick={retrySave}>Retry save</button></div>}{children}</>}</StoreContext.Provider>
+  const value = useMemo(() => ({ mode, saveNotice, saveError, retrySave, dismissSaveNotice, leads, customers, bookings, packages, payments, travellers, supplierCosts, supplierPayments, documents, addUploadedDocument, action, setAction, actionDefaults, deleteRecords, undoAvailable, undoDelete, addRecord, editing, setEditing, updateRecord, convertLead, conversionLeadId, cancelLeadConversion, completeLeadConversion, reversePayment, voidSupplierPayment }), [mode, saveNotice, saveError, retrySave, dismissSaveNotice, undoAvailable, leads, customers, bookings, packages, payments, travellers, supplierCosts, supplierPayments, documents, action, actionDefaults, editing, conversionLeadId])
+  return <StoreContext.Provider value={value}>{dataError ? <AppErrorScreen kind="database" detail={dataError} onRetry={retryLoad} /> : !dataReady ? (showLoadingSkeleton ? <WorkspaceSkeleton /> : <div className="workspace-loading-pending" role="status" aria-label="Loading workspace" />) : <>{children}</>}</StoreContext.Provider>
 }
 
 export const useAppStore = () => {

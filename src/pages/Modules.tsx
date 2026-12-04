@@ -3,6 +3,7 @@ import { useSearchParams } from 'react-router'
 import { Download, ExternalLink, Eye, FileUp, Filter, Info, LoaderCircle, Moon, Pencil, Plus, Search, Sun, Trash2, Upload, X } from 'lucide-react'
 import { Badge, Button, EmptyState, Input, Modal, PageHeader, Select, TableShell } from '@/components/ui'
 import { useAppStore } from '@/hooks/useAppStore'
+import { QuickActionModal } from '@/components/QuickActionModal'
 import { bookingBalance, confirmedPaid, money, shortDate, supplierOutstanding, travellerCount } from '@/lib/business'
 import { supabase } from '@/lib/supabase'
 import type { QuickActionType } from '@/types'
@@ -71,7 +72,7 @@ function Toolbar({ query, setQuery, filter, setFilter, options, onExport, select
   return <><div className="toolbar"><div className="table-search"><Search size={17} /><Input aria-label="Search records" placeholder="Search records…" value={query} onChange={(event) => setQuery(event.target.value)} /></div><div className="filter-select"><Filter size={16} /><Select aria-label="Filter records" value={filter} onChange={(event) => setFilter(event.target.value)}><option value="">All statuses</option>{options.map((option) => <option key={option}>{option}</option>)}</Select></div><Button variant="secondary" onClick={onExport}><Download size={16} /> Export CSV</Button></div>{selectionActions}</>
 }
 
-function Module({ title, description, actionLabel, actionType, children, options = [], query, setQuery, filter, setFilter, recordType, records = [] }: { title: string; description: string; actionLabel: string; actionType?: QuickActionType; children: React.ReactNode; options?: string[]; query: string; setQuery: (v: string) => void; filter: string; setFilter: (v: string) => void; recordType?: DeletableRecordType; records?: SelectableRecord[] }) {
+function Module({ title, description, actionLabel, actionType, children, detailsPanel, options = [], query, setQuery, filter, setFilter, recordType, records = [] }: { title: string; description: string; actionLabel: string; actionType?: QuickActionType; children: React.ReactNode; detailsPanel?: React.ReactNode; options?: string[]; query: string; setQuery: (v: string) => void; filter: string; setFilter: (v: string) => void; recordType?: DeletableRecordType; records?: SelectableRecord[] }) {
   const { mode, setAction, deleteRecords } = useAppStore()
   const [selectedIds, setSelectedIds] = useState<string[]>([])
   const ids = records.map((record) => record.id)
@@ -84,7 +85,7 @@ function Module({ title, description, actionLabel, actionType, children, options
     catch (error) { window.alert(error instanceof Error ? error.message : 'The selected records could not be deleted.') }
   }
   const selectionActions = recordType ? <div className="toolbar selection-toolbar"><span>{activeSelectedIds.length} selected</span><Button variant="secondary" disabled={!activeSelectedIds.length} onClick={() => exportRecords(selectedRecords, `routehq-selected-${recordType}.csv`)}><Download size={15} /> Export selected</Button><Button variant="danger" disabled={!activeSelectedIds.length} onClick={() => void removeSelected()}><Trash2 size={15} /> Delete selected</Button></div> : null
-  return <div className="page"><PageHeader title={title} description={description} action={actionLabel ? <Button onClick={() => actionType && setAction(actionType)} disabled={!actionType}><Plus size={17} /> {actionLabel}</Button> : undefined} /><Toolbar query={query} setQuery={setQuery} filter={filter} setFilter={setFilter} options={options} onExport={() => recordType ? exportRecords(records, `routehq-${recordType}.csv`) : exportVisibleTable()} selectionActions={selectionActions} /><SelectionContext.Provider value={selection}>{children}</SelectionContext.Provider><div className="table-footer"><span>{mode === 'demo' ? 'Showing sample records' : 'Showing agency records'}</span><span>{mode === 'demo' ? 'Changes are session-only' : 'Live database records'}</span></div></div>
+  return <div className="page"><PageHeader title={title} description={description} action={actionLabel ? <Button onClick={() => actionType && setAction(actionType)} disabled={!actionType}><Plus size={17} /> {actionLabel}</Button> : undefined} /><Toolbar query={query} setQuery={setQuery} filter={filter} setFilter={setFilter} options={options} onExport={() => recordType ? exportRecords(records, `routehq-${recordType}.csv`) : exportVisibleTable()} selectionActions={selectionActions} /><SelectionContext.Provider value={selection}><div className={`module-workspace ${detailsPanel ? 'module-workspace-open' : ''}`}><div className="module-table-area">{children}<div className="table-footer"><span>{mode === 'demo' ? 'Showing sample records' : 'Showing agency records'}</span><span>{mode === 'demo' ? 'Changes are session-only' : 'Live database records'}</span></div></div>{detailsPanel}</div></SelectionContext.Provider></div>
 }
 
 const useFilter = () => {

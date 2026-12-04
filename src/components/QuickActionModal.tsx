@@ -16,7 +16,7 @@ const details: Record<QuickActionType, { title: string; description: string }> =
   document: { title: 'Add document link', description: 'Save a link to a document stored in an approved location.' },
 }
 
-export function QuickActionModal() {
+export function QuickActionModal({ inline = false }: { inline?: boolean } = {}) {
   const { mode, action, setAction, actionDefaults, addRecord, updateRecord, editing, setEditing, leads, customers, bookings, packages, payments, travellers, supplierCosts, documents } = useAppStore()
   const [error, setError] = useState('')
   const [paymentPurposeType, setPaymentPurposeType] = useState<'package' | 'custom'>('package')
@@ -126,8 +126,7 @@ export function QuickActionModal() {
     close()
   }
 
-  return <Modal title={isEditing ? `Edit ${action}` : details[action].title} description={details[action].description} onClose={close}>
-    <form className="form-grid" onSubmit={submit}>
+  const form = <form className="form-grid" onSubmit={submit}>
       {(action === 'lead' || action === 'customer') && <Field label="Full name"><Input name="name" defaultValue={value('name')} autoFocus required /></Field>}
       {(action === 'lead' || action === 'customer') && <Field label="Phone number"><Input name="phone" type="tel" defaultValue={value('phone')} required /></Field>}
       {(action === 'lead' || action === 'customer') && <Field label="Email (optional)"><Input name="email" type="email" defaultValue={value('email')} /></Field>}
@@ -245,5 +244,5 @@ export function QuickActionModal() {
       {error && <p className="form-error" role="alert">{error}</p>}
       <div className="form-actions"><Button type="button" variant="secondary" onClick={close}>Cancel</Button><Button type="submit">{isEditing ? 'Save changes' : mode === 'demo' ? 'Save demo record' : 'Save record'}</Button></div>
     </form>
-  </Modal>
+  return inline ? <section className="record-inline-editor"><div className="record-inline-editor-heading"><strong>{isEditing ? `Edit ${details[action].title.replace(/^(Add|Create) /, '')}` : details[action].title}</strong><span>Changes are saved to this agency record.</span></div>{form}</section> : <Modal title={isEditing ? `Edit ${action}` : details[action].title} description={details[action].description} onClose={close}>{form}</Modal>
 }

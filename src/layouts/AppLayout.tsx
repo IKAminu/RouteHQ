@@ -37,7 +37,7 @@ export function AppLayout() {
   const quickActionsRef = useRef<HTMLDivElement>(null)
   const mobileQuickActionsRef = useRef<HTMLDivElement>(null)
   const navigate = useNavigate()
-  const { mode, saveNotice, undoAvailable, undoDelete, leads, customers, bookings, travellers, supplierCosts, setAction, conversionLeadId } = useAppStore()
+  const { mode, saveNotice, saveError, retrySave, dismissSaveNotice, undoAvailable, undoDelete, leads, customers, bookings, travellers, supplierCosts, setAction, conversionLeadId } = useAppStore()
 
   useEffect(() => {
     let active = true
@@ -129,7 +129,7 @@ export function AppLayout() {
 
   return <div className="app-shell">
     <a className="skip-link" href="#main-content">Skip to main content</a>
-    {(saveNotice || undoAvailable) && <div className={`save-toast ${saveNotice?.includes('Could not') ? 'save-toast-error' : ''}`} role="status" aria-live="polite">{saveNotice?.includes('Updating') || saveNotice?.includes('Saving') ? <LoaderCircle size={16} className="toast-spinner" /> : <CheckCircle2 size={16} />}<span>{undoAvailable ? 'Records removed' : saveNotice}</span>{undoAvailable && <button type="button" className="save-toast-undo" onClick={undoDelete}>Undo</button>}</div>}
+    {(saveNotice || undoAvailable) && <div className={`save-toast ${saveError && saveNotice?.includes('Could not') ? 'save-toast-error save-toast-expanded' : ''}`} role={saveError && saveNotice?.includes('Could not') ? 'alert' : 'status'} aria-live="polite">{saveNotice?.includes('Updating') || saveNotice?.includes('Saving') ? <LoaderCircle size={16} className="toast-spinner" /> : saveError && saveNotice?.includes('Could not') ? <X size={16} /> : <CheckCircle2 size={16} />}<div className="save-toast-copy"><strong>{undoAvailable ? 'Records removed' : saveError && saveNotice?.includes('Could not') ? 'Save failed' : saveNotice}</strong>{saveError && saveNotice?.includes('Could not') && <span>Your changes are still here. Retry saving or dismiss this message and continue working.</span>}</div>{undoAvailable && <button type="button" className="save-toast-undo" onClick={undoDelete}>Undo</button>}{saveError && saveNotice?.includes('Could not') && <div className="save-toast-actions"><button type="button" onClick={retrySave}>Retry</button><button type="button" className="save-toast-dismiss" aria-label="Dismiss save notification" onClick={dismissSaveNotice}><X size={14}/></button></div>}</div>}
     <aside className={`sidebar ${menuOpen ? 'sidebar-open' : ''}`}>
       <div className="brand"><img className="brand-logo" src={`${import.meta.env.BASE_URL}brand/routehq-logo.svg`} alt="RouteHQ" /><div className="brand-name"><strong>RouteHQ</strong><span>Travel operations</span></div><IconButton label="Close navigation" className="mobile-close" onClick={() => setMenuOpen(false)}><X size={18} /></IconButton></div>
       <nav>{groups.map((group) => <div className="nav-group" key={group.label}><p>{group.label}</p>{group.links.map(({ to, label, icon: Icon }) => <NavLink key={to} to={to} viewTransition prefetch="intent" onClick={() => setMenuOpen(false)} className={({ isActive }) => isActive ? 'active' : ''}><Icon size={18} /><span>{label}</span></NavLink>)}</div>)}</nav>

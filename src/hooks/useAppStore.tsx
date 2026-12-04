@@ -93,6 +93,7 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
   const [loadRetry, setLoadRetry] = useState(0)
   const [saveNotice, setSaveNotice] = useState<string | null>(null)
   const [saveError, setSaveError] = useState<string | null>(null)
+  const [saveRetry, setSaveRetry] = useState(0)
   const [inlineEditOpen, setInlineEditOpen] = useState(false)
   const [undoAvailable, setUndoAvailable] = useState(false)
   const pendingDeleteRef = useRef<PendingDelete | null>(null)

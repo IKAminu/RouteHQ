@@ -44,7 +44,7 @@ export function QuickActionModal({ inline = false }: { inline?: boolean } = {}) 
     setTravellerName(actionDefaults.name || null)
     setPaymentPurposeType('package')
   }, [action, actionDefaults])
-  if (!action) return null
+  if (!action || (inline ? !inlineEditOpen : inlineEditOpen)) return null
 
   const current = editing?.type === action ? ({
     lead: leads.find((item) => item.id === editing.id),

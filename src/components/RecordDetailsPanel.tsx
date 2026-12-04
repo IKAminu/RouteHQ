@@ -1,0 +1,49 @@
+import type { ReactNode } from 'react'
+import { Pencil, X } from 'lucide-react'
+import { Button } from '@/components/ui'
+import { QuickActionModal } from '@/components/QuickActionModal'
+import { useAppStore } from '@/hooks/useAppStore'
+import type { QuickActionType } from '@/types'
+
+export type RecordDetailItem = { label: string; value: ReactNode; emphasis?: boolean }
+export type RecordDetailSection = { title: string; items?: RecordDetailItem[]; content?: ReactNode }
+
+export function RecordDetailsPanel({ type, id, title, subtitle, initials, sections, children, onClose }: {
+  type?: QuickActionType
+  id?: string
+  title: string
+  subtitle?: string
+  initials?: string
+  sections: RecordDetailSection[]
+  children?: ReactNode
+  onClose: () => void
+}) {
+  const { setAction, setEditing, inlineEditOpen, setInlineEditOpen } = useAppStore()
+  const canEdit = Boolean(type && id)
+  const startEdit = () => {
+    if (!type || !id) return
+    setEditing({ type, id })
+    setAction(type)
+    setInlineEditOpen(true)
+  }
+  return <aside className={`record-details-panel ${inlineEditOpen && canEdit ? 'record-details-editing' : ''}`} aria-label={`${title} details`}>
+    <header className="record-details-header">
+      <div className="record-details-heading">
+        <span className="record-details-avatar" aria-hidden="true">{initials || title.trim().slice(0, 2).toUpperCase()}</span>
+        <div><h2>{title}</h2>{subtitle && <p>{subtitle}</p>}</div>
+      </div>
+      <div className="record-details-controls">
+        {canEdit && !inlineEditOpen && <Button variant="secondary" onClick={startEdit}><Pencil size={14}/> Edit</Button>}
+        <button type="button" className="record-details-close" aria-label="Close record details" onClick={() => { setInlineEditOpen(false); setAction(null); setEditing(null); onClose() }}><X size={17}/></button>
+      </div>
+    </header>
+    {canEdit && inlineEditOpen ? <QuickActionModal inline /> : <div className="record-details-body">
+      {sections.map((section) => <section className="record-details-section" key={section.title}>
+        <h3>{section.title}</h3>
+        {section.items && <dl className="record-details-grid">{section.items.map((item) => <div key={item.label} className={item.emphasis ? 'record-detail-emphasis' : ''}><dt>{item.label}</dt><dd>{item.value || 'Not recorded'}</dd></div>)}</dl>}
+        {section.content}
+      </section>)}
+      {children}
+    </div>}
+  </aside>
+}

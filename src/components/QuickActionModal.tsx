@@ -17,7 +17,7 @@ const details: Record<QuickActionType, { title: string; description: string }> =
 }
 
 export function QuickActionModal({ inline = false }: { inline?: boolean } = {}) {
-  const { mode, action, setAction, actionDefaults, addRecord, updateRecord, editing, setEditing, leads, customers, bookings, packages, payments, travellers, supplierCosts, documents } = useAppStore()
+  const { mode, action, setAction, inlineEditOpen, setInlineEditOpen, actionDefaults, addRecord, updateRecord, editing, setEditing, leads, customers, bookings, packages, payments, travellers, supplierCosts, documents } = useAppStore()
   const [error, setError] = useState('')
   const [paymentPurposeType, setPaymentPurposeType] = useState<'package' | 'custom'>('package')
   const [bookingPackageId, setBookingPackageId] = useState(actionDefaults.packageId || '')
@@ -58,7 +58,7 @@ export function QuickActionModal({ inline = false }: { inline?: boolean } = {}) 
     document: documents.find((item) => item.id === editing.id),
   }[action]) : undefined
   const isEditing = Boolean(current)
-  const close = () => { setAction(null); setEditing(null); setError(''); setPaymentPurposeType('package'); setBookingPackageId(''); setBookingPackageName(''); setBookingAgreedPrice(''); setPaymentBookingId(''); setTravellerBookingId(''); setTravellerCustomerId(null); setTravellerName(null) }
+  const close = () => { setInlineEditOpen(false); setAction(null); setEditing(null); setError(''); setPaymentPurposeType('package'); setBookingPackageId(''); setBookingPackageName(''); setBookingAgreedPrice(''); setPaymentBookingId(''); setTravellerBookingId(''); setTravellerCustomerId(null); setTravellerName(null) }
   const value = (key: string, fallback = '') => current && key in current ? String((current as unknown as Record<string, unknown>)[key] ?? '') : (actionDefaults[key] ?? fallback)
 
   const submit = (event: FormEvent<HTMLFormElement>) => {

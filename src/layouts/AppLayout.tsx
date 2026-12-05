@@ -37,7 +37,7 @@ export function AppLayout() {
   const quickActionsRef = useRef<HTMLDivElement>(null)
   const mobileQuickActionsRef = useRef<HTMLDivElement>(null)
   const navigate = useNavigate()
-  const { mode, saveNotice, saveError, retrySave, dismissSaveNotice, undoAvailable, undoDelete, leads, customers, bookings, travellers, supplierCosts, setAction, conversionLeadId } = useAppStore()
+  const { mode, saveNotice, saveError, retrySave, dismissSaveNotice, undoAvailable, undoDelete, leads, customers, bookings, travellers, supplierCosts, setAction, setEditing, conversionLeadId } = useAppStore()
 
   useEffect(() => {
     let active = true
@@ -119,9 +119,9 @@ export function AppLayout() {
     const departures = bookings.filter((item) => daysFromToday(item.departureDate) >= 0 && daysFromToday(item.departureDate) <= 7 && !['Cancelled', 'Completed'].includes(item.status))
     const overdueCosts = supplierCosts.filter((item) => supplierOutstanding(item) > 0 && (item.status === 'Overdue' || daysFromToday(item.dueDate) < 0))
     return [
-      ...followUps.map((item) => ({ title: item.name, detail: `${daysFromToday(item.followUp!) < 0 ? 'Overdue' : 'Due today'} · Lead follow-up`, path: '/leads' })),
-      ...departures.map((item) => ({ title: item.reference, detail: `Departure ${item.departureDate} · Review travel readiness`, path: '/bookings' })),
-      ...overdueCosts.map((item) => ({ title: item.supplier, detail: `Overdue supplier balance · ${item.category}`, path: '/suppliers' })),
+      ...followUps.map((item) => ({ title: item.name, detail: `${daysFromToday(item.followUp!) < 0 ? 'Overdue follow-up' : 'Follow-up due today'} · ${item.phone}`, path: '/leads', action: () => { setEditing({ type: 'lead', id: item.id }); setAction('lead') }, actionLabel: 'Reschedule follow-up' })),
+      ...departures.map((item) => ({ title: item.reference, detail: `Departure ${item.departureDate} · Review travel readiness`, path: '/bookings', action: () => { setEditing({ type: 'booking', id: item.id }); setAction('booking') }, actionLabel: 'Review booking' })),
+      ...overdueCosts.map((item) => ({ title: item.supplier, detail: `Overdue supplier balance · ${item.category}`, path: '/suppliers', action: () => { setEditing({ type: 'supplier-cost', id: item.id }); setAction('supplier-cost') }, actionLabel: 'Review supplier cost' })),
     ].slice(0, 8)
   }, [leads, bookings, supplierCosts])
 
@@ -141,7 +141,7 @@ export function AppLayout() {
         <IconButton label="Open navigation" className="menu-button" onClick={() => setMenuOpen(true)}><Menu size={20} /></IconButton>
         <GlobalSearch />
         <div className="top-actions">
-          <div className="popover-wrap" ref={notificationRef}><IconButton label={alerts.length ? `View ${alerts.length} notifications` : 'No current notifications'} aria-expanded={notificationsOpen} onClick={() => { setNotificationsOpen((open) => !open); setAccountOpen(false) }}><Bell size={19} />{alerts.length > 0 && <span className="notification-dot" />}</IconButton>{notificationsOpen && <div className="notifications"><div><strong>Current alerts</strong><span>{alerts.length} items · Based on current records</span></div>{alerts.length ? alerts.map((alert, index) => <button key={`${alert.path}-${index}`} onClick={() => { navigate(alert.path); setNotificationsOpen(false) }}><strong>{alert.title}</strong><span>{alert.detail}</span></button>) : <p className="notification-empty">Nothing needs attention right now.</p>}</div>}</div>
+          <div className="popover-wrap" ref={notificationRef}><IconButton label={alerts.length ? `View ${alerts.length} notifications` : 'No current notifications'} aria-expanded={notificationsOpen} onClick={() => { setNotificationsOpen((open) => !open); setAccountOpen(false) }}><Bell size={19} />{alerts.length > 0 && <span className="notification-dot" />}</IconButton>{notificationsOpen && <div className="notifications"><div><strong>Current alerts</strong><span>{alerts.length} items · Based on current records</span></div>{alerts.length ? alerts.map((alert, index) => <button key={`${alert.path}-${index}`} onClick={() => { navigate(alert.path); alert.action?.(); setNotificationsOpen(false) }}><strong>{alert.title}</strong><span>{alert.detail}</span>{alert.actionLabel && <small>{alert.actionLabel} <ArrowUpRight size={12}/></small>}</button>) : <p className="notification-empty">Nothing needs attention right now.</p>}</div>}</div>
           <div className="quick-action-wrap" ref={quickActionsRef}><Button className="quick-button" aria-expanded={quickActionsOpen} onClick={() => { setQuickActionsOpen((open) => !open); setNotificationsOpen(false); setAccountOpen(false) }}><Plus size={17} /> Quick action <ChevronDown size={15} /></Button>{quickActionsOpen && <div className="quick-action-menu" role="menu" aria-label="Quick actions">{primaryQuickActions.map(({ type, label, icon: Icon }) => <button key={type} type="button" role="menuitem" onClick={() => { setAction(type); setQuickActionsOpen(false) }}><Icon size={17} /><span>{label}</span></button>)}</div>}</div>
           <div className="account-wrap" ref={accountRef}>
             <button className="account-trigger" type="button" aria-label="Open account centre" aria-expanded={accountOpen} onClick={() => { setAccountOpen((open) => !open); setNotificationsOpen(false) }}>

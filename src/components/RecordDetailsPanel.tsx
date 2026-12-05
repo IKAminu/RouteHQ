@@ -37,13 +37,13 @@ export function RecordDetailsPanel({ type, id, title, subtitle, initials, sectio
         <button type="button" className="record-details-close" aria-label="Close record details" onClick={() => { setInlineEditOpen(false); setAction(null); setEditing(null); onClose() }}><X size={17}/></button>
       </div>
     </header>
-    {canEdit && inlineEditOpen ? <QuickActionModal inline /> : <div className="record-details-body">
+    <div className={`record-details-content ${canEdit && inlineEditOpen ? 'record-details-content-editing' : ''}`}>{canEdit && inlineEditOpen ? <QuickActionModal inline /> : <div className="record-details-body">
       {sections.map((section) => <section className="record-details-section" key={section.title}>
         <h3>{section.title}</h3>
         {section.items && <dl className="record-details-grid">{section.items.map((item) => <div key={item.label} className={item.emphasis ? 'record-detail-emphasis' : ''}><dt>{item.label}</dt><dd>{item.value || 'Not recorded'}</dd></div>)}</dl>}
         {section.content}
       </section>)}
       {children}
-    </div>}
+    </div>}</div>
   </aside>
 }

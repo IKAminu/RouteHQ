@@ -4552,3 +4552,16 @@
 .notifications button small svg{flex:0 0 auto}
 .record-document-links{display:grid;gap:.4rem}
 @media(max-width:760px){.record-alert-actions .button{width:100%}}
+
+/* Compact, keyboard-accessible secondary actions in record tables */
+.row-action-group{display:inline-flex;align-items:center;gap:.35rem;white-space:nowrap}
+.row-action-menu-wrap{position:relative;display:inline-flex}
+.row-action-trigger{display:grid;width:2.15rem;height:2.15rem;place-items:center;border:1px solid var(--color-line);border-radius:.48rem;background:var(--color-surface);color:var(--color-muted);cursor:pointer}
+.row-action-trigger:hover,.row-action-trigger[aria-expanded="true"]{background:var(--color-canvas);color:var(--color-ink)}
+.row-action-menu{position:absolute;right:0;top:calc(100% + .35rem);z-index:30;display:grid;min-width:11rem;gap:.15rem;padding:.35rem;border:1px solid var(--color-line);border-radius:.6rem;background:var(--color-surface);box-shadow:0 .65rem 1.8rem rgb(20 20 20 / 13%)}
+.row-action-menu button{display:flex;align-items:center;width:100%;min-height:2.2rem;border:0;border-radius:.35rem;background:transparent;padding:.45rem .6rem;color:var(--color-ink);text-align:left;font-size:.72rem;cursor:pointer}
+.row-action-menu button:hover{background:var(--color-canvas)}
+.row-action-menu button.row-action-danger{color:var(--color-danger-600,#b33b36)}
+.row-action-menu button:focus-visible{outline:2px solid var(--color-brand-500);outline-offset:-2px}
+.record-overdue-alert{display:inline-flex;align-items:center;border-radius:999px;background:#fff0e6;padding:.25rem .5rem;color:#91431e;font-size:.67rem;font-weight:700}
+@media(max-width:760px){.row-action-menu{position:fixed;right:.75rem;top:auto;min-width:12rem}}

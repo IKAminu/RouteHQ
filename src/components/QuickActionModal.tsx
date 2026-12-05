@@ -17,8 +17,9 @@ const details: Record<QuickActionType, { title: string; description: string }> =
 }
 
 export function QuickActionModal({ inline = false }: { inline?: boolean } = {}) {
-  const { mode, action, setAction, inlineEditOpen, setInlineEditOpen, actionDefaults, addRecord, updateRecord, editing, setEditing, leads, customers, bookings, packages, payments, travellers, supplierCosts, documents } = useAppStore()
+  const { mode, action, setAction, inlineEditOpen, setInlineEditOpen, actionDefaults, addRecord, updateRecord, editing, setEditing, leads, customers, bookings, packages, payments, travellers, supplierCosts, documents, saveNotice, saveError, dismissSaveNotice } = useAppStore()
   const [error, setError] = useState('')
+  const [awaitingSave, setAwaitingSave] = useState(false)
   const [paymentPurposeType, setPaymentPurposeType] = useState<'package' | 'custom'>('package')
   const [bookingPackageId, setBookingPackageId] = useState(actionDefaults.packageId || '')
   const [bookingPackageName, setBookingPackageName] = useState(actionDefaults.packageName || '')
@@ -33,6 +34,12 @@ export function QuickActionModal({ inline = false }: { inline?: boolean } = {}) 
   const selectedPackage = packages.find((item) => item.id === bookingPackageId)
   const selectedTravellerBooking = bookings.find((booking) => booking.id === travellerBookingId)
   const selectedTravellerOwner = selectedTravellerBooking ? customers.find((customer) => customer.id === selectedTravellerBooking.customerId) : undefined
+
+  useEffect(() => {
+    if (!inline || !awaitingSave) return
+    if (saveNotice === 'Changes saved') { setAwaitingSave(false); close() }
+    else if (saveNotice === 'Could not save changes' && saveError) { setAwaitingSave(false); setError(`Save failed: ${saveError}`) }
+  }, [inline, awaitingSave, saveNotice, saveError])
 
   useEffect(() => {
     setBookingPackageId(actionDefaults.packageId || '')
@@ -58,7 +65,7 @@ export function QuickActionModal({ inline = false }: { inline?: boolean } = {}) 
     document: documents.find((item) => item.id === editing.id),
   }[action]) : undefined
   const isEditing = Boolean(current)
-  const close = () => { setInlineEditOpen(false); setAction(null); setEditing(null); setError(''); setPaymentPurposeType('package'); setBookingPackageId(''); setBookingPackageName(''); setBookingAgreedPrice(''); setPaymentBookingId(''); setTravellerBookingId(''); setTravellerCustomerId(null); setTravellerName(null) }
+  const close = () => { setAwaitingSave(false); setInlineEditOpen(false); setAction(null); setEditing(null); setError(''); setPaymentPurposeType('package'); setBookingPackageId(''); setBookingPackageName(''); setBookingAgreedPrice(''); setPaymentBookingId(''); setTravellerBookingId(''); setTravellerCustomerId(null); setTravellerName(null) }
   const value = (key: string, fallback = '') => current && key in current ? String((current as unknown as Record<string, unknown>)[key] ?? '') : (actionDefaults[key] ?? fallback)
 
   const submit = (event: FormEvent<HTMLFormElement>) => {
@@ -121,9 +128,14 @@ export function QuickActionModal({ inline = false }: { inline?: boolean } = {}) 
         if (url.protocol !== 'https:') return setError('Use a secure HTTPS link for this document.')
       } catch { return setError('Enter a valid document link beginning with https://.') }
     }
+    if (inline) {
+      dismissSaveNotice()
+      setError('')
+      setAwaitingSave(true)
+    }
     if (isEditing && editing) updateRecord(action, editing.id, values)
     else addRecord(action, values)
-    close()
+    if (!inline) close()
   }
 
   const form = <form className="form-grid" onSubmit={submit}>
@@ -243,7 +255,7 @@ export function QuickActionModal({ inline = false }: { inline?: boolean } = {}) 
         <Field label="Travel status"><Select name="status" defaultValue={value('status', 'Not Started')}><option>Not Started</option><option>Documents Pending</option><option>Documents Complete</option><option>Ready for Travel</option><option>Departed</option><option>Abroad</option><option>Returned</option></Select></Field>
       </>}
       {error && <p className="form-error" role="alert">{error}</p>}
-      <div className="form-actions"><Button type="button" variant="secondary" onClick={close}>Cancel</Button><Button type="submit">{isEditing ? 'Save changes' : mode === 'demo' ? 'Save demo record' : 'Save record'}</Button></div>
+      <div className="form-actions"><Button type="button" variant="secondary" onClick={close} disabled={awaitingSave}>Cancel</Button><Button type="submit" disabled={awaitingSave}>{awaitingSave ? 'Saving…' : isEditing ? 'Save changes' : mode === 'demo' ? 'Save demo record' : 'Save record'}</Button></div>
     </form>
-  return inline ? <section className="record-inline-editor"><div className="record-inline-editor-heading"><strong>{isEditing ? `Edit ${details[action].title.replace(/^(Add|Create) /, '')}` : details[action].title}</strong><span>Changes are saved to this agency record.</span></div>{form}</section> : <Modal title={isEditing ? `Edit ${action}` : details[action].title} description={details[action].description} onClose={close}>{form}</Modal>
+  return inline ? <section className="record-inline-editor"><div className="record-inline-editor-heading"><strong>{isEditing ? `Edit ${details[action].title.replace(/^(Add|Create) /, '')}` : details[action].title}</strong><span>{awaitingSave ? 'Saving your changes to this agency record…' : 'Changes are saved to this agency record.'}</span></div>{form}</section> : <Modal title={isEditing ? `Edit ${action}` : details[action].title} description={details[action].description} onClose={close}>{form}</Modal>
 }

@@ -36,12 +36,6 @@ export function QuickActionModal({ inline = false }: { inline?: boolean } = {}) 
   const selectedTravellerOwner = selectedTravellerBooking ? customers.find((customer) => customer.id === selectedTravellerBooking.customerId) : undefined
 
   useEffect(() => {
-    if (!inline || !awaitingSave) return
-    if (saveNotice === 'Changes saved') { setAwaitingSave(false); close() }
-    else if (saveNotice === 'Could not save changes' && saveError) { setAwaitingSave(false); setError(`Save failed: ${saveError}`) }
-  }, [inline, awaitingSave, saveNotice, saveError])
-
-  useEffect(() => {
     setBookingPackageId(actionDefaults.packageId || '')
     setBookingPackageName(actionDefaults.packageName || '')
     setBookingAgreedPrice(actionDefaults.agreedPrice || '')
@@ -66,6 +60,13 @@ export function QuickActionModal({ inline = false }: { inline?: boolean } = {}) 
   }[action]) : undefined
   const isEditing = Boolean(current)
   const close = () => { setAwaitingSave(false); setInlineEditOpen(false); setAction(null); setEditing(null); setError(''); setPaymentPurposeType('package'); setBookingPackageId(''); setBookingPackageName(''); setBookingAgreedPrice(''); setPaymentBookingId(''); setTravellerBookingId(''); setTravellerCustomerId(null); setTravellerName(null) }
+
+  useEffect(() => {
+    if (!inline || !awaitingSave) return
+    if (saveNotice === 'Changes saved') { setAwaitingSave(false); close() }
+    else if (saveNotice === 'Could not save changes' && saveError) { setAwaitingSave(false); setError(`Save failed: ${saveError}`) }
+  }, [inline, awaitingSave, saveNotice, saveError])
+
   const value = (key: string, fallback = '') => current && key in current ? String((current as unknown as Record<string, unknown>)[key] ?? '') : (actionDefaults[key] ?? fallback)
 
   const submit = (event: FormEvent<HTMLFormElement>) => {

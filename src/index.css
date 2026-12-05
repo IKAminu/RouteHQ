@@ -4543,3 +4543,12 @@
 @media(max-width:1050px){.module-workspace-open{grid-template-columns:minmax(0,1fr) minmax(17rem,38vw)}}
 @media(max-width:760px){.module-workspace-open{grid-template-columns:minmax(0,1fr);gap:.75rem}.record-details-panel{position:relative;top:auto;max-height:none;grid-row:1}.module-workspace-open .module-table-area{grid-row:2}.record-details-body{max-height:none}.record-details-header{padding:.85rem}}
 @media(prefers-reduced-motion:reduce){.module-workspace-open,.module-table-area,.record-details-panel{animation:none;transition:none}}
+
+/* Actionable record alerts and compact row actions */
+.record-alert-actions{display:grid;gap:.55rem;padding:.7rem;border:1px solid var(--color-line);border-radius:.6rem;background:var(--color-canvas)}
+.record-alert-actions span{color:var(--color-muted);font-size:.69rem;line-height:1.45}
+.record-alert-actions .button{width:max-content}
+.notifications button small{display:flex;align-items:center;gap:.25rem;margin-top:.3rem;color:var(--color-brand-600);font-size:.65rem;font-weight:700}
+.notifications button small svg{flex:0 0 auto}
+.record-document-links{display:grid;gap:.4rem}
+@media(max-width:760px){.record-alert-actions .button{width:100%}}

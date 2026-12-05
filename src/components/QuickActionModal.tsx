@@ -45,6 +45,14 @@ export function QuickActionModal({ inline = false }: { inline?: boolean } = {}) 
     setTravellerName(actionDefaults.name || null)
     setPaymentPurposeType('package')
   }, [action, actionDefaults])
+  const close = () => { setAwaitingSave(false); setInlineEditOpen(false); setAction(null); setEditing(null); setError(''); setPaymentPurposeType('package'); setBookingPackageId(''); setBookingPackageName(''); setBookingAgreedPrice(''); setPaymentBookingId(''); setTravellerBookingId(''); setTravellerCustomerId(null); setTravellerName(null) }
+
+  useEffect(() => {
+    if (!inline || !awaitingSave) return
+    if (saveNotice === 'Changes saved') { setAwaitingSave(false); close() }
+    else if (saveNotice === 'Could not save changes' && saveError) { setAwaitingSave(false); setError(`Save failed: ${saveError}`) }
+  }, [inline, awaitingSave, saveNotice, saveError])
+
   if (!action || (inline ? !inlineEditOpen : inlineEditOpen)) return null
 
   const current = editing?.type === action ? ({
@@ -59,13 +67,7 @@ export function QuickActionModal({ inline = false }: { inline?: boolean } = {}) 
     document: documents.find((item) => item.id === editing.id),
   }[action]) : undefined
   const isEditing = Boolean(current)
-  const close = () => { setAwaitingSave(false); setInlineEditOpen(false); setAction(null); setEditing(null); setError(''); setPaymentPurposeType('package'); setBookingPackageId(''); setBookingPackageName(''); setBookingAgreedPrice(''); setPaymentBookingId(''); setTravellerBookingId(''); setTravellerCustomerId(null); setTravellerName(null) }
 
-  useEffect(() => {
-    if (!inline || !awaitingSave) return
-    if (saveNotice === 'Changes saved') { setAwaitingSave(false); close() }
-    else if (saveNotice === 'Could not save changes' && saveError) { setAwaitingSave(false); setError(`Save failed: ${saveError}`) }
-  }, [inline, awaitingSave, saveNotice, saveError])
 
   const value = (key: string, fallback = '') => current && key in current ? String((current as unknown as Record<string, unknown>)[key] ?? '') : (actionDefaults[key] ?? fallback)
 

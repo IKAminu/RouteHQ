@@ -318,7 +318,7 @@ export function SettingsPage() {
         const parsed = new DOMParser().parseFromString(source, 'image/svg+xml')
         const root = parsed.documentElement
         if (parsed.querySelector('parsererror') || root.localName !== 'svg') return { error: 'This is not a valid SVG file.' }
-        const allowedElements = new Set(['svg','g','path','rect','circle','ellipse','line','polyline','polygon','defs','linearGradient','radialGradient','stop','clipPath','mask','title','desc'])
+        const allowedElements = new Set(['svg','g','path','rect','circle','ellipse','line','polyline','polygon','defs','linearGradient','radialGradient','stop','clipPath','mask','title','desc','text','tspan'])
         const allowedAttributes = new Set(['xmlns','viewBox','width','height','fill','fill-rule','fill-opacity','stroke','stroke-width','stroke-linecap','stroke-linejoin','stroke-opacity','opacity','d','x','y','x1','x2','y1','y2','cx','cy','r','rx','ry','points','transform','offset','stop-color','stop-opacity','id','clip-path','mask','preserveAspectRatio'])
         const clean = (node: Element) => {
           for (const child of Array.from(node.children)) {
@@ -335,7 +335,7 @@ export function SettingsPage() {
           }
         }
         clean(root)
-        uploadFile = new File([new XMLSerializer().serializeToString(root)], file.name.replace(/\\.svg$/i, '.svg'), { type: 'image/svg+xml' })
+        uploadFile = new File([new XMLSerializer().serializeToString(root)], file.name, { type: 'image/svg+xml' })
       }
       const path = current.agency_id + '/logo-' + crypto.randomUUID() + '.' + (file.type === 'image/svg+xml' ? 'svg' : file.type === 'image/png' ? 'png' : file.type === 'image/webp' ? 'webp' : 'jpg')
       const { error: uploadError } = await supabase.storage.from('routehq-brand-assets').upload(path, uploadFile, { contentType: uploadFile.type, upsert: false })

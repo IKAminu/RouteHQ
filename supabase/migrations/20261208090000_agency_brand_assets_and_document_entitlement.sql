@@ -58,3 +58,7 @@ using (
 update public.plans
 set features = coalesce(features, '{}'::jsonb) || jsonb_build_object('branded_documents', (code in ('growth','pro')))
 where code in ('basic','growth','pro');
+
+-- Permit uploaded airline and supplier confirmations to belong directly to a booking.
+alter table public.documents drop constraint if exists documents_upload_owner_check;
+alter table public.documents add constraint documents_upload_owner_check check (num_nonnulls(traveller_id,payment_id,booking_id)=1 and customer_id is null);

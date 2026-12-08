@@ -66,7 +66,7 @@ export function SettingsPage() {
         plansResult, subscriptionResult, invitationsResult, currentOverridesResult,
       ] = await Promise.all([
         supabase.from('agencies')
-          .select('id,name,legal_name,registration_number,email,phone,website_url,country_code,timezone,currency_code')
+          .select('id,name,legal_name,registration_number,email,phone,website_url,country_code,timezone,currency_code,logo_path')
           .eq('id', context.agency_id).single(),
         supabase.from('agency_memberships')
           .select('id,user_id,role_id,status,is_owner,joined_at,created_at')
@@ -193,6 +193,13 @@ export function SettingsPage() {
         twoFactorEnabled = undefined
       }
 
+      let logoUrl: string | undefined
+      if (agency.logo_path) {
+        const { data: signedLogo, error: logoError } = await supabase.storage.from('routehq-brand-assets').createSignedUrl(agency.logo_path, 3600)
+        if (logoError) throw logoError
+        logoUrl = signedLogo.signedUrl
+      }
+
       setData({
         loading: false,
         viewer: {
@@ -230,7 +237,7 @@ export function SettingsPage() {
           website: agency.website_url ?? '',
           description: agency.legal_name ?? '',
           registration: agency.registration_number ?? undefined,
-          logoUrl: undefined,
+          logoUrl,
         },
         team: {
           members: teamMembers,
@@ -295,6 +302,34 @@ export function SettingsPage() {
       const { error } = await supabase.auth.signOut()
       if (error) return { error: error.message }
       window.location.reload()
+    },
+    uploadLogo: async (file) => {
+      if (!supabase) return { error: 'Database connection unavailable.' }
+      const { data: contextData, error: contextError } = await supabase.rpc('get_my_agency_context')
+      if (contextError) return { error: contextError.message }
+      const current = (Array.isArray(contextData) ? contextData[0] : contextData) as AgencyContext | null
+      if (!current?.agency_id) return { error: 'Agency workspace not found.' }
+      const allowed = ['image/svg+xml', 'image/png', 'image/jpeg', 'image/webp']
+      if (!allowed.includes(file.type) || file.size > 2_000_000) return { error: 'Use an SVG, PNG, JPG or WebP logo under 2 MB.' }
+      let uploadFile = file
+      if (file.type === 'image/svg+xml') {
+        const source = await file.text()
+        if (!/<svg[\\s>]/i.test(source) || /<script|<foreignObject|javascript:|data:text\\/html/i.test(source)) return { error: 'This SVG contains unsupported or unsafe content.' }
+        const sanitized = source
+          .replace(/<script\\b[^>]*>[\\s\\S]*?<\\/script\\s*>/gi, '')
+          .replace(/<foreignObject\\b[^>]*>[\\s\\S]*?<\\/foreignObject\\s*>/gi, '')
+          .replace(/\\s+on[a-z]+\\s*=\\s*("[^"]*"|'[^']*'|[^\\s>]+)/gi, '')
+          .replace(/(?:href|xlink:href)\\s*=\\s*("|')\\s*(?:https?:|\\/\\/|javascript:)[^"']*\\1/gi, '')
+        uploadFile = new File([sanitized], file.name.replace(/\\.svg$/i, '.svg'), { type: 'image/svg+xml' })
+      }
+      const path = current.agency_id + '/logo-' + crypto.randomUUID() + '.' + (file.type === 'image/svg+xml' ? 'svg' : file.type === 'image/png' ? 'png' : file.type === 'image/webp' ? 'webp' : 'jpg')
+      const { error: uploadError } = await supabase.storage.from('routehq-brand-assets').upload(path, uploadFile, { contentType: uploadFile.type, upsert: false })
+      if (uploadError) return { error: uploadError.message }
+      const { data: old } = await supabase.from('agencies').select('logo_path').eq('id', current.agency_id).single()
+      const { error: updateError } = await supabase.from('agencies').update({ logo_path: path, updated_at: new Date().toISOString() }).eq('id', current.agency_id)
+      if (updateError) { await supabase.storage.from('routehq-brand-assets').remove([path]); return { error: updateError.message } }
+      if (old?.logo_path) await supabase.storage.from('routehq-brand-assets').remove([old.logo_path])
+      await refresh()
     },
     saveAgency: async (agency) => {
       if (!supabase) return { error: 'Database connection unavailable.' }

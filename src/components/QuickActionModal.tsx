@@ -69,7 +69,7 @@ export function QuickActionModal({ inline = false }: { inline?: boolean } = {}) 
   const isEditing = Boolean(current)
 
 
-  const value = (key: string, fallback = '') => current && key in current ? String((current as unknown as Record<string, unknown>)[key] ?? '') : (actionDefaults[key] ?? fallback)
+  const value = (key: string, fallback = '') => { const record = current as unknown as Record<string, unknown> | undefined; const travel = record?.travelDetails as Record<string, unknown> | undefined; return current && key in current ? String(record?.[key] ?? '') : travel && key in travel ? String(travel[key] ?? '') : (actionDefaults[key] ?? fallback) }
 
   const submit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()

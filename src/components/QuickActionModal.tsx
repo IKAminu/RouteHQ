@@ -164,6 +164,20 @@ export function QuickActionModal({ inline = false }: { inline?: boolean } = {}) 
         <Field label="Customer type"><Select name="historical" defaultValue={value('historical', 'false')}><option value="false">Current customer</option><option value="true">Historical customer</option></Select></Field>
       </>}
       {action === 'booking' && <>
+        <Field label="Airline"><Input name="airline" defaultValue={value('airline')} placeholder="Airline name" /></Field>
+        <Field label="Flight number"><Input name="flightNumber" defaultValue={value('flightNumber')} /></Field>
+        <Field label="PNR / airline booking reference"><Input name="pnr" defaultValue={value('pnr')} /></Field>
+        <Field label="Departure airport"><Input name="departureAirport" defaultValue={value('departureAirport')} /></Field>
+        <Field label="Arrival airport"><Input name="arrivalAirport" defaultValue={value('arrivalAirport')} /></Field>
+        <Field label="Departure time"><Input name="departureTime" type="datetime-local" defaultValue={value('departureTime')} /></Field>
+        <Field label="Arrival time"><Input name="arrivalTime" type="datetime-local" defaultValue={value('arrivalTime')} /></Field>
+        <Field label="Terminal"><Input name="terminal" defaultValue={value('terminal')} /></Field>
+        <Field label="Ticket number"><Input name="ticketNumber" defaultValue={value('ticketNumber')} /></Field>
+        <Field label="Accommodation"><Input name="accommodation" defaultValue={value('accommodation')} /></Field>
+        <Field label="Additional services"><Input name="additionalServices" defaultValue={value('additionalServices')} /></Field>
+        <Field label="Travel instructions"><Input name="instructions" defaultValue={value('instructions')} /></Field>
+      </>}
+      {action === 'booking' && <>
         {!isEditing && <Field label="Customer"><Select name="customerId" required defaultValue=""><option value="">Select customer</option>{customers.map((customer) => <option key={customer.id} value={customer.id}>{customer.name} · {customer.reference}</option>)}</Select></Field>}
         {isEditing && <Field label="Customer"><Input value={current && 'customerId' in current ? customers.find((customer) => customer.id === current.customerId)?.name || 'Customer unavailable' : 'Customer unavailable'} readOnly /><small>The booking owner is fixed after creation so payment and customer history remain consistent.</small></Field>}
         {!isEditing && <Field label="Package (optional)"><Select name="packageId" value={bookingPackageId} onChange={(event) => { const nextId = event.target.value; const nextPackage = packages.find((item) => item.id === nextId); setBookingPackageId(nextId); setBookingPackageName(nextPackage?.name || ''); setBookingAgreedPrice(nextPackage ? String(nextPackage.price) : '') }}><option value="">Custom arrangement</option>{packages.filter((item) => item.status === 'Active' && (item.availability == null || item.availability > 0)).map((item) => <option key={item.id} value={item.id}>{item.name} · {money(item.price)} · {item.availability == null ? 'No capacity limit' : `${item.availability} places`}</option>)}</Select></Field>}

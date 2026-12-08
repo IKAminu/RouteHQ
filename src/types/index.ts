@@ -69,6 +69,20 @@ export interface Booking {
   returnDate: string
   status: 'Enquiry' | 'Pending Confirmation' | 'Confirmed' | 'In Preparation' | 'Ready for Travel' | 'Travelling' | 'Completed' | 'Cancelled'
   supplier?: string
+  travelDetails?: {
+    airline?: string
+    flightNumber?: string
+    pnr?: string
+    departureAirport?: string
+    arrivalAirport?: string
+    departureTime?: string
+    arrivalTime?: string
+    terminal?: string
+    ticketNumber?: string
+    accommodation?: string
+    additionalServices?: string
+    instructions?: string
+  }
   historical?: boolean
 }
 

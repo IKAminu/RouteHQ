@@ -1,10 +1,9 @@
 import { useEffect, useMemo, useState } from 'react'
-import { Download, FileText, FileUp, LoaderCircle, LockKeyhole, Printer, Search, ShieldCheck, Trash2 } from 'lucide-react'
-import { Badge, Button, Input, PageHeader, Select } from '@/components/ui'
+import { Download, FileText, FileUp, LoaderCircle, LockKeyhole, Search, ShieldCheck, Trash2 } from 'lucide-react'
+import { Button, Input, PageHeader } from '@/components/ui'
 import { useAppStore } from '@/hooks/useAppStore'
 import { supabase } from '@/lib/supabase'
-import { confirmedPaid, money, shortDate } from '@/lib/business'
-import type { Booking, Customer, Lead, Payment, Traveller } from '@/types'
+import { money } from '@/lib/business'
 
 type Agency = { id: string; name: string; email?: string | null; phone?: string | null; website_url?: string | null; logo_path?: string | null; address?: string | null }
 type Context = { agency_id: string; plan_code: string | null }

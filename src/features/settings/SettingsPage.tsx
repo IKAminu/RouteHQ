@@ -326,12 +326,12 @@ export function SettingsPage() {
             for (const attribute of Array.from(child.attributes)) {
               const name = attribute.name
               const value = attribute.value
-              if (!allowedAttributes.has(name) || /^on/i.test(name) || /url\\s*\\(|javascript:|data:/i.test(value)) child.removeAttribute(name)
+              if (!allowedAttributes.has(name) || /^on/i.test(name) || /url\s*\(|javascript:|data:/i.test(value)) child.removeAttribute(name)
             }
             clean(child)
           }
           for (const attribute of Array.from(node.attributes)) {
-            if (!allowedAttributes.has(attribute.name) || /^on/i.test(attribute.name) || /url\\s*\\(|javascript:|data:/i.test(attribute.value)) node.removeAttribute(attribute.name)
+            if (!allowedAttributes.has(attribute.name) || /^on/i.test(attribute.name) || /url\s*\(|javascript:|data:/i.test(attribute.value)) node.removeAttribute(attribute.name)
           }
         }
         clean(root)

@@ -282,9 +282,9 @@ function Upload({ label, onFile, disabled, src, name }: { label: string; onFile?
     <div className="flex items-center gap-5">
       <Avatar name={name} src={src} size={64} />
       <div>
-        <input ref={ref} type="file" accept="image/png,image/jpeg,image/webp" hidden onChange={(e) => { const f = e.target.files?.[0]; if (!f) return; if (f.size > 2_000_000) return a.run(async () => ({ error: "Image must be under 2 MB" })); a.run(() => onFile!(f)); }} />
+        <input ref={ref} type="file" accept="image/svg+xml,image/png,image/jpeg,image/webp" hidden onChange={(e) => { const f = e.target.files?.[0]; if (!f) return; if (f.size > 2_000_000) return a.run(async () => ({ error: "Image must be under 2 MB" })); if (!["image/svg+xml","image/png","image/jpeg","image/webp"].includes(f.type)) return a.run(async () => ({ error: "Use an SVG, PNG, JPG or WebP image." })); a.run(() => onFile!(f)); }} />
         <Button loading={a.busy} disabled={!onFile || disabled} title={!onFile ? NC : undefined} onClick={() => ref.current?.click()}>{label}</Button>
-        <p className={cx("mt-1.5 text-xs", a.error ? "text-red-500" : "text-neutral-500")}>{a.error ?? (a.state === "done" ? "Uploaded" : "PNG, JPG or WebP, up to 2 MB")}</p>
+        <p className={cx("mt-1.5 text-xs", a.error ? "text-red-500" : "text-neutral-500")}>{a.error ?? (a.state === "done" ? "Uploaded" : "SVG, transparent PNG, JPG or WebP, up to 2 MB")}</p>
       </div>
     </div>
   );

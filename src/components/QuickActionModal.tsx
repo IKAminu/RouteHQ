@@ -69,7 +69,7 @@ export function QuickActionModal({ inline = false }: { inline?: boolean } = {}) 
   const isEditing = Boolean(current)
 
 
-  const value = (key: string, fallback = '') => current && key in current ? String((current as unknown as Record<string, unknown>)[key] ?? '') : (actionDefaults[key] ?? fallback)
+  const value = (key: string, fallback = '') => { const record = current as unknown as Record<string, unknown> | undefined; const travel = record?.travelDetails as Record<string, unknown> | undefined; return current && key in current ? String(record?.[key] ?? '') : travel && key in travel ? String(travel[key] ?? '') : (actionDefaults[key] ?? fallback) }
 
   const submit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
@@ -162,6 +162,20 @@ export function QuickActionModal({ inline = false }: { inline?: boolean } = {}) 
         <Field label="Nationality"><Input name="nationality" defaultValue={value('nationality', 'Nigerian')} /></Field>
         <Field label="City"><Input name="city" defaultValue={value('city')} /></Field>
         <Field label="Customer type"><Select name="historical" defaultValue={value('historical', 'false')}><option value="false">Current customer</option><option value="true">Historical customer</option></Select></Field>
+      </>}
+      {action === 'booking' && <>
+        <Field label="Airline"><Input name="airline" defaultValue={value('airline')} placeholder="Airline name" /></Field>
+        <Field label="Flight number"><Input name="flightNumber" defaultValue={value('flightNumber')} /></Field>
+        <Field label="PNR / airline booking reference"><Input name="pnr" defaultValue={value('pnr')} /></Field>
+        <Field label="Departure airport"><Input name="departureAirport" defaultValue={value('departureAirport')} /></Field>
+        <Field label="Arrival airport"><Input name="arrivalAirport" defaultValue={value('arrivalAirport')} /></Field>
+        <Field label="Departure time"><Input name="departureTime" type="datetime-local" defaultValue={value('departureTime')} /></Field>
+        <Field label="Arrival time"><Input name="arrivalTime" type="datetime-local" defaultValue={value('arrivalTime')} /></Field>
+        <Field label="Terminal"><Input name="terminal" defaultValue={value('terminal')} /></Field>
+        <Field label="Ticket number"><Input name="ticketNumber" defaultValue={value('ticketNumber')} /></Field>
+        <Field label="Accommodation"><Input name="accommodation" defaultValue={value('accommodation')} /></Field>
+        <Field label="Additional services"><Input name="additionalServices" defaultValue={value('additionalServices')} /></Field>
+        <Field label="Travel instructions"><Input name="instructions" defaultValue={value('instructions')} /></Field>
       </>}
       {action === 'booking' && <>
         {!isEditing && <Field label="Customer"><Select name="customerId" required defaultValue=""><option value="">Select customer</option>{customers.map((customer) => <option key={customer.id} value={customer.id}>{customer.name} · {customer.reference}</option>)}</Select></Field>}

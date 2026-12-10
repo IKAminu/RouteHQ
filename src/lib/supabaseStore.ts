@@ -87,7 +87,7 @@ function bookingFromRow(r: Row): Booking {
     packageName:m.packageName || '', agreedPrice:money(r.total_amount_minor), partySize:Number(r.traveller_count || 1),
     currency:'NGN', bookingDate:dateOnly(r.booking_date), departureDate:dateOnly(r.departure_date),
     returnDate:dateOnly(r.return_date), status:m.uiStatus || statuses[key(r.status)] || 'Enquiry',
-    supplier:m.supplier || undefined, historical:Boolean(m.historical) }
+    supplier:m.supplier || undefined, travelDetails:m.travelDetails || {}, historical:Boolean(m.historical) }
 }
 
 function travellerFromRow(r: Row): Traveller {
@@ -202,7 +202,7 @@ async function saveStore(data: StoreData, previous?: StoreData) {
       status, booking_date:r.bookingDate || new Date().toISOString().slice(0,10), departure_date:r.departureDate || null,
       return_date:r.returnDate || null, traveller_count:Math.max(1,r.partySize || 1), total_amount_minor:minor(r.agreedPrice),
       currency_code:'NGN', created_by:userId,
-      metadata:{ packageName:r.packageName, supplier:r.supplier, historical:Boolean(r.historical), uiStatus:r.status } }
+      metadata:{ packageName:r.packageName, supplier:r.supplier, travelDetails:r.travelDetails || {}, historical:Boolean(r.historical), uiStatus:r.status } }
   })
   const travellerRows = changedRecords(data.travellers, previous?.travellers).map(r => ({ ...base, id:r.id, booking_id:r.bookingId || null, customer_id:r.customerId || null,
     full_name:r.name, nationality:r.nationality || null, visa_status:null, passport_expiry:r.passportExpiry || null,

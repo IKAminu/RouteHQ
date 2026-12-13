@@ -80,8 +80,5 @@ jobs:
           GITHUB_RUN_ID: ${{ github.run_id }}
           GITHUB_SHA: ${{ github.sha }}
         run: |
-          curl --fail-with-body --silent --show-error \\
-            --request POST "$SUPABASE_URL/functions/v1/routehq-changelog-release" \\
-            --header "Content-Type: application/json" \\
-            --header "apikey: $SUPABASE_PUBLISHABLE_KEY" \\
-            --data "$(jq -n --arg repository "$GITHUB_REPOSITORY" --arg run_id "$GITHUB_RUN_ID" --arg sha "$GITHUB_SHA" '{repository:$repository,run_id:$run_id,sha:$sha}')"
+          payload="$(jq -n --arg repository "$GITHUB_REPOSITORY" --arg run_id "$GITHUB_RUN_ID" --arg sha "$GITHUB_SHA" '{repository:$repository,run_id:$run_id,sha:$sha}')"
+          curl --fail-with-body --silent --show-error --request POST "$SUPABASE_URL/functions/v1/routehq-changelog-release" --header "Content-Type: application/json" --header "apikey: $SUPABASE_PUBLISHABLE_KEY" --data "$payload"

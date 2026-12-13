@@ -1,6 +1,6 @@
 import { createContext, useContext, useEffect, useMemo, useState } from 'react'
-import { useSearchParams } from 'react-router'
-import { CalendarDays, Download, ExternalLink, Eye, FileUp, Filter, Info, LoaderCircle, Moon, MoreHorizontal, Pencil, Plus, Search, Sun, Trash2, Upload, X } from 'lucide-react'
+import { useNavigate, useSearchParams } from 'react-router'
+import { CalendarDays, Download, ExternalLink, Eye, FileText, FileUp, Filter, Info, LoaderCircle, Moon, MoreHorizontal, Pencil, Plus, RotateCcw, Search, Sun, Trash2, Upload, UserRoundCheck, X } from 'lucide-react'
 import { Badge, Button, EmptyState, Input, Modal, PageHeader, Select, TableShell } from '@/components/ui'
 import { useAppStore } from '@/hooks/useAppStore'
 import { QuickActionModal } from '@/components/QuickActionModal'
@@ -26,13 +26,13 @@ function IdentityCell({ name, email, secondary }: { name: string; email?: string
   return <div className="record-identity"><span className="record-avatar" aria-hidden="true">{initials}</span><span className="record-identity-copy"><strong>{name}</strong><span>{email || secondary || 'No additional contact information'}</span></span></div>
 }
 
-type RowAction = { label: string; onClick: () => void; danger?: boolean }
+type RowAction = { label: string; onClick: () => void; danger?: boolean; icon?: React.ComponentType<{ size?: number; className?: string }> }
 function ViewRecordButton({ label, onClick }: { label: string; onClick: () => void }) {
   return <button type="button" className="row-action-view" aria-label={label} title={label} onClick={onClick}><Eye size={16}/></button>
 }
 function RowActions({ primary, actions }: { primary: React.ReactNode; actions: RowAction[] }) {
   const [open, setOpen] = useState(false)
-  return <div className="table-actions row-action-group">{primary}{actions.length > 0 && <div className="row-action-menu-wrap"><button type="button" className="row-action-trigger" aria-label="More row actions" aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen((value) => !value)}><MoreHorizontal size={16}/></button>{open && <div className="row-action-menu" role="menu">{actions.map((action) => <button key={action.label} type="button" role="menuitem" className={action.danger ? 'row-action-danger' : ''} onClick={() => { setOpen(false); action.onClick() }}>{action.label}</button>)}</div>}</div>}</div>
+  return <div className="table-actions row-action-group">{primary}{actions.length > 0 && <div className="row-action-menu-wrap"><button type="button" className="row-action-trigger" aria-label="More row actions" aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen((value) => !value)}><MoreHorizontal size={16}/></button>{open && <div className="row-action-menu" role="menu">{actions.map((action) => { const Icon = action.icon || (action.label.startsWith('Convert') ? UserRoundCheck : action.label.startsWith('Edit') ? Pencil : action.label.startsWith('Delete') ? Trash2 : action.label.startsWith('Generate document') ? FileText : action.label.startsWith('Reverse') ? RotateCcw : action.label.startsWith('Export') ? Download : null); return <button key={action.label} type="button" role="menuitem" className={action.danger ? 'row-action-danger' : ''} onClick={() => { setOpen(false); action.onClick() }}>{Icon && <Icon size={15} strokeWidth={1.8} aria-hidden="true"/>}{action.label}</button> })}</div>}</div>}</div>
 }
 function confirmRecordDelete(type: DeletableRecordType, id: string, label: string, remove: (type: DeletableRecordType, ids: string[]) => Promise<void>) {
   if (!window.confirm(`Delete ${label}? This record will be removed from this agency after the undo period.`)) return
@@ -44,7 +44,7 @@ function shiftDate(dateValue: string, days: number) {
   date.setDate(date.getDate() + days)
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`
 }
-function FollowUpScheduler({ leadId, followUp, onSchedule }: { leadId: string; followUp?: string; onSchedule: (leadId: string, date: string) => void }) {
+function FollowUpScheduler({ leadId, followUp, onSchedule, compact = false }: { leadId: string; followUp?: string; onSchedule: (leadId: string, date: string) => void; compact?: boolean }) {
   const [open, setOpen] = useState(false)
   const [customDate, setCustomDate] = useState('')
   const today = todayDate()
@@ -55,13 +55,24 @@ function FollowUpScheduler({ leadId, followUp, onSchedule }: { leadId: string; f
   const nextWeek = shiftDate(today, ((8 - weekday) % 7) || 7)
   const save = (date: string) => { onSchedule(leadId, date); setOpen(false); setCustomDate('') }
   return <div className="followup-scheduler">
-    <button type="button" className="followup-scheduler-trigger" aria-expanded={open} onClick={() => setOpen(value => !value)}><CalendarDays size={14}/><span>{followUp ? shortDate(followUp) : 'Schedule follow-up'}</span><MoreHorizontal size={14}/></button>
+    <button type="button" className={`followup-scheduler-trigger ${compact ? 'followup-scheduler-trigger-compact' : ''}`} aria-label={compact ? 'Follow-up options' : 'Schedule follow-up'} aria-expanded={open} onClick={() => setOpen(value => !value)}>{compact ? <MoreHorizontal size={17}/> : <><CalendarDays size={14}/><span>{followUp ? shortDate(followUp) : 'Schedule follow-up'}</span><MoreHorizontal size={14}/></>}</button>
     {open && <div className="followup-scheduler-menu" role="menu">
       <button type="button" role="menuitem" onClick={() => save(tomorrow)}>Schedule for Tomorrow</button>
       <button type="button" role="menuitem" onClick={() => save(nextWorkingDay)}>Reschedule to the Next Working Day</button>
       <button type="button" role="menuitem" onClick={() => save(nextWeek)}>Schedule for Next Week</button>
       <div className="followup-custom-date"><label>Choose Custom Date</label><input type="date" min={today} value={customDate} onChange={event => setCustomDate(event.target.value)}/><button type="button" disabled={!customDate || customDate < today} onClick={() => save(customDate)}>Save date</button></div>
     </div>}
+  </div>
+}
+
+function FollowUpCell({ leadId, followUp, onSchedule }: { leadId: string; followUp?: string; onSchedule: (leadId: string, date: string) => void }) {
+  const overdue = Boolean(followUp && followUp < todayDate())
+  return <div className="followup-cell">
+    <div className="followup-cell-top">
+      {followUp ? <span className="followup-date-chip"><CalendarDays size={13}/>{shortDate(followUp)}</span> : <span className="followup-date-empty">Not scheduled</span>}
+      <FollowUpScheduler leadId={leadId} followUp={followUp} onSchedule={onSchedule} compact/>
+    </div>
+    {followUp && <span className={overdue ? 'followup-status is-overdue' : 'followup-status'}>{overdue ? 'Overdue' : 'Next follow-up'}</span>}
   </div>
 }
 
@@ -112,7 +123,7 @@ function Toolbar({ query, setQuery, filter, setFilter, options, onExport, select
   return <><div className="toolbar"><div className="table-search"><Search size={17} /><Input aria-label="Search records" placeholder="Search records…" value={query} onChange={(event) => setQuery(event.target.value)} /></div><div className="filter-select"><Filter size={16} /><Select aria-label="Filter records" value={filter} onChange={(event) => setFilter(event.target.value)}><option value="">All statuses</option>{options.map((option) => <option key={option}>{option}</option>)}</Select></div><Button variant="secondary" onClick={onExport}><Download size={16} /> Export CSV</Button></div>{selectionActions}</>
 }
 
-function Module({ title, description, actionLabel, actionType, children, detailsPanel, options = [], query, setQuery, filter, setFilter, recordType, records = [] }: { title: string; description: string; actionLabel: string; actionType?: QuickActionType; children: React.ReactNode; detailsPanel?: React.ReactNode; options?: string[]; query: string; setQuery: (v: string) => void; filter: string; setFilter: (v: string) => void; recordType?: DeletableRecordType; records?: SelectableRecord[] }) {
+function Module({ title, description, actionLabel, actionType, secondaryAction, children, detailsPanel, options = [], query, setQuery, filter, setFilter, recordType, records = [] }: { title: string; description: string; actionLabel: string; actionType?: QuickActionType; secondaryAction?: React.ReactNode; children: React.ReactNode; detailsPanel?: React.ReactNode; options?: string[]; query: string; setQuery: (v: string) => void; filter: string; setFilter: (v: string) => void; recordType?: DeletableRecordType; records?: SelectableRecord[] }) {
   const { mode, setAction, deleteRecords } = useAppStore()
   const [selectedIds, setSelectedIds] = useState<string[]>([])
   const ids = records.map((record) => record.id)
@@ -125,7 +136,7 @@ function Module({ title, description, actionLabel, actionType, children, details
     catch (error) { window.alert(error instanceof Error ? error.message : 'The selected records could not be deleted.') }
   }
   const selectionActions = recordType ? <div className="toolbar selection-toolbar"><span>{activeSelectedIds.length} selected</span><Button variant="secondary" disabled={!activeSelectedIds.length} onClick={() => exportRecords(selectedRecords, `routehq-selected-${recordType}.csv`)}><Download size={15} /> Export selected</Button><Button variant="danger" disabled={!activeSelectedIds.length} onClick={() => void removeSelected()}><Trash2 size={15} /> Delete selected</Button></div> : null
-  return <div className="page"><PageHeader title={title} description={description} action={actionLabel ? <Button onClick={() => actionType && setAction(actionType)} disabled={!actionType}><Plus size={17} /> {actionLabel}</Button> : undefined} /><Toolbar query={query} setQuery={setQuery} filter={filter} setFilter={setFilter} options={options} onExport={() => recordType ? exportRecords(records, `routehq-${recordType}.csv`) : exportVisibleTable()} selectionActions={selectionActions} /><SelectionContext.Provider value={selection}><div className={`module-workspace ${detailsPanel ? 'module-workspace-open' : ''}`}><div className="module-table-area">{children}<div className="table-footer"><span>{mode === 'demo' ? 'Showing sample records' : 'Showing agency records'}</span><span>{mode === 'demo' ? 'Changes are session-only' : 'Live database records'}</span></div></div>{detailsPanel}</div></SelectionContext.Provider></div>
+  return <div className="page"><PageHeader title={title} description={description} action={<div className="page-header-actions">{secondaryAction}{actionLabel ? <Button onClick={() => actionType && setAction(actionType)} disabled={!actionType}><Plus size={17} /> {actionLabel}</Button> : null}</div>} /><Toolbar query={query} setQuery={setQuery} filter={filter} setFilter={setFilter} options={options} onExport={() => recordType ? exportRecords(records, `routehq-${recordType}.csv`) : exportVisibleTable()} selectionActions={selectionActions} /><SelectionContext.Provider value={selection}><div className={`module-workspace ${detailsPanel ? 'module-workspace-open' : ''}`}><div className="module-table-area">{children}<div className="table-footer"><span>{mode === 'demo' ? 'Showing sample records' : 'Showing agency records'}</span><span>{mode === 'demo' ? 'Changes are session-only' : 'Live database records'}</span></div></div>{detailsPanel}</div></SelectionContext.Provider></div>
 }
 
 const useFilter = () => {
@@ -169,6 +180,7 @@ function LeadFollowUpNotes({ leadId, mode, open, onToggle, notes, onAdd, onEdit 
 }
 
 export function LeadsPage() {
+  const navigate = useNavigate()
   const controls = useFilter()
   const { mode, leads, customers, setAction, setEditing, setInlineEditOpen, convertLead, deleteRecords, updateLeadFollowUp } = useAppStore()
   const [followUpNotes, setFollowUpNotes] = useState<LeadFollowUpNote[]>([])
@@ -234,11 +246,12 @@ export function LeadsPage() {
     { title: `Follow-up history · ${followUpNotes.filter((item) => item.lead_id === selectedLead.id).length}`, content: <LeadFollowUpNotes leadId={selectedLead.id} mode={mode} open={true} onToggle={() => undefined} notes={followUpNotes} onAdd={addFollowUpNote} onEdit={editFollowUpNote} /> },
   ]} onClose={() => setSelectedLeadId(null)} /> : null}>
     {notesError && <div className="notes-error" role="alert">{notesError}</div>}
-    <TableShell><table><thead><tr><th><SelectAllCheckbox /></th><th>Lead</th><th>Status</th><th>Next follow-up</th><th>Actions</th></tr></thead><tbody>{rows.map((lead) => <tr key={lead.id}><td><RecordCheckbox id={lead.id} /></td><td><IdentityCell name={lead.name} email={lead.phone} secondary={lead.reference}/></td><td><Badge>{lead.status}</Badge></td><td>{lead.followUp && lead.followUp < todayDate() ? <span className="record-overdue-alert">Overdue · {shortDate(lead.followUp)}</span> : lead.followUp ? shortDate(lead.followUp) : <span className="cell-sub">Not scheduled</span>}<FollowUpScheduler leadId={lead.id} followUp={lead.followUp} onSchedule={updateLeadFollowUp}/></td><td><RowActions primary={<ViewRecordButton label={`View ${lead.name}`} onClick={() => setSelectedLeadId(lead.id)}/>} actions={[...(lead.status !== 'Converted' && lead.status !== 'Lost' ? [{ label: 'Convert to customer', onClick: () => convertLead(lead.id) }] : []), { label: 'Edit', onClick: () => { setSelectedLeadId(lead.id); setEditing({ type: 'lead', id: lead.id }); setAction('lead'); setInlineEditOpen(true) } }, { label: 'Delete', danger: true, onClick: () => confirmRecordDelete('lead', lead.id, `lead ${lead.name}`, deleteRecords) }]}/></td></tr>)}</tbody></table>{!rows.length && <EmptyState title="No leads found" text="Adjust the search or filter, or add a new enquiry." />}</TableShell>
+    <TableShell><table><thead><tr><th><SelectAllCheckbox /></th><th>Lead</th><th>Status</th><th>Next follow-up</th><th>Actions</th></tr></thead><tbody>{rows.map((lead) => <tr key={lead.id}><td><RecordCheckbox id={lead.id} /></td><td><IdentityCell name={lead.name} email={lead.phone} secondary={lead.reference}/></td><td><Badge>{lead.status}</Badge></td><td><FollowUpCell leadId={lead.id} followUp={lead.followUp} onSchedule={updateLeadFollowUp}/></td><td><RowActions primary={<ViewRecordButton label={`View ${lead.name}`} onClick={() => setSelectedLeadId(lead.id)}/>} actions={[...(lead.status !== 'Converted' && lead.status !== 'Lost' ? [{ label: 'Convert to customer', icon: UserRoundCheck, onClick: () => convertLead(lead.id) }] : []), { label: 'Generate document', icon: FileText, onClick: () => navigate(`/documents?type=lead&id=${encodeURIComponent(lead.id)}`) }, { label: 'Edit', icon: Pencil, onClick: () => { setSelectedLeadId(lead.id); setEditing({ type: 'lead', id: lead.id }); setAction('lead'); setInlineEditOpen(true) } }, { label: 'Delete', icon: Trash2, danger: true, onClick: () => confirmRecordDelete('lead', lead.id, `lead ${lead.name}`, deleteRecords) }]}/></td></tr>)}</tbody></table>{!rows.length && <EmptyState title="No leads found" text="Adjust the search or filter, or add a new enquiry." />}</TableShell>
   </Module>
 }
 
 export function CustomersPage() {
+  const navigate = useNavigate()
   const controls = useFilter()
   const { customers, bookings, payments, travellers, setAction, setEditing, setInlineEditOpen, deleteRecords } = useAppStore()
   const [selectedCustomerId, setSelectedCustomerId] = useState<string | null>(null)
@@ -256,7 +269,7 @@ export function CustomersPage() {
   ]} onClose={() => setSelectedCustomerId(null)} /> : null}>
     <TableShell><table><thead><tr><th><SelectAllCheckbox /></th><th>Customer</th><th>Type</th><th>Bookings</th><th>Outstanding</th><th>Actions</th></tr></thead><tbody>{rows.map((customer) => {
       const customerBookings = bookings.filter((item) => item.customerId === customer.id)
-      return <tr key={customer.id}><td><RecordCheckbox id={customer.id} /></td><td><IdentityCell name={customer.name} email={customer.phone || customer.email} secondary={customer.reference}/></td><td>{customer.historical ? <Badge>Historical</Badge> : 'Current'}</td><td>{customerBookings.length}</td><td><strong>{money(customerBookings.reduce((sum, booking) => sum + bookingBalance(booking, payments), 0))}</strong></td><td><RowActions primary={<ViewRecordButton label={`View ${customer.name}`} onClick={() => setSelectedCustomerId(customer.id)}/>} actions={[{ label: 'Edit', onClick: () => { setSelectedCustomerId(customer.id); setEditing({ type: 'customer', id: customer.id }); setAction('customer'); setInlineEditOpen(true) } }, { label: 'Delete', danger: true, onClick: () => confirmRecordDelete('customer', customer.id, `customer ${customer.name}`, deleteRecords) }]}/></td></tr>
+      return <tr key={customer.id}><td><RecordCheckbox id={customer.id} /></td><td><IdentityCell name={customer.name} email={customer.phone || customer.email} secondary={customer.reference}/></td><td>{customer.historical ? <Badge>Historical</Badge> : 'Current'}</td><td>{customerBookings.length}</td><td><strong>{money(customerBookings.reduce((sum, booking) => sum + bookingBalance(booking, payments), 0))}</strong></td><td><RowActions primary={<ViewRecordButton label={`View ${customer.name}`} onClick={() => setSelectedCustomerId(customer.id)}/>} actions={[{ label: 'Generate document', icon: FileText, onClick: () => navigate(`/documents?type=customer&id=${encodeURIComponent(customer.id)}`) }, { label: 'Edit', icon: Pencil, onClick: () => { setSelectedCustomerId(customer.id); setEditing({ type: 'customer', id: customer.id }); setAction('customer'); setInlineEditOpen(true) } }, { label: 'Delete', icon: Trash2, danger: true, onClick: () => confirmRecordDelete('customer', customer.id, `customer ${customer.name}`, deleteRecords) }]}/></td></tr>
     })}</tbody></table>{!rows.length && <EmptyState title="No customers found" text="Adjust the search or filter, or add a customer." />}</TableShell>
   </Module>
 }
@@ -283,6 +296,7 @@ export function PackagesPage() {
 }
 
 export function BookingsPage() {
+  const navigate = useNavigate()
   const controls = useFilter()
   const { bookings, customers, travellers, payments, setAction, setEditing, setInlineEditOpen, deleteRecords } = useAppStore()
   const [selectedBookingId, setSelectedBookingId] = useState<string | null>(null)
@@ -297,7 +311,7 @@ export function BookingsPage() {
     { title: `Travelling party · ${bookingTravellers.length}`, content: <><div className="record-related-list">{bookingTravellers.map((traveller) => <div key={traveller.id}><strong>{traveller.name}</strong><span>{traveller.group || 'Individual'} · {traveller.status}</span><span>{traveller.documentsComplete ? 'Documents complete' : 'Documents need attention'}</span></div>)}</div><Button variant="secondary" onClick={() => setAction('traveller', { bookingId: selectedBooking.id, customerId: selectedBooking.customerId })}><Plus size={14}/> Add traveller</Button></> },
     { title: `Payment history · ${bookingPayments.length}`, content: bookingPayments.length ? <div className="record-related-list">{bookingPayments.map((payment) => <div key={payment.id}><strong>{payment.reference}</strong><span>{shortDate(payment.date)} · {payment.purpose}</span><b>{money(payment.amount)} · {payment.status}</b></div>)}</div> : <p className="record-empty">No payments are linked to this booking.</p> },
   ]} onClose={() => setSelectedBookingId(null)} /> : null}>
-    <TableShell><table><thead><tr><th><SelectAllCheckbox /></th><th>Booking</th><th>Customer</th><th>Departure</th><th>Balance</th><th>Status</th><th>Actions</th></tr></thead><tbody>{rows.map((booking) => <tr key={booking.id}><td><RecordCheckbox id={booking.id} /></td><td><strong>{booking.reference}</strong><span className="cell-sub">{booking.packageName}</span></td><td>{customers.find((item) => item.id === booking.customerId)?.name || 'Customer unavailable'}</td><td>{shortDate(booking.departureDate)}<span className="cell-sub">to {shortDate(booking.returnDate)}</span></td><td><strong>{money(bookingBalance(booking, payments))}</strong></td><td><Badge>{booking.status}</Badge></td><td><RowActions primary={<ViewRecordButton label={`View booking ${booking.reference}`} onClick={() => setSelectedBookingId(booking.id)}/>} actions={[{ label: 'Edit', onClick: () => { setSelectedBookingId(booking.id); setEditing({ type: 'booking', id: booking.id }); setAction('booking'); setInlineEditOpen(true) } }, { label: 'Delete', danger: true, onClick: () => confirmRecordDelete('booking', booking.id, `booking ${booking.reference}`, deleteRecords) }]}/></td></tr>)}</tbody></table>{!rows.length && <EmptyState title="No bookings found" text="Adjust the search or filters, or create a booking."/>}</TableShell>
+    <TableShell><table><thead><tr><th><SelectAllCheckbox /></th><th>Booking</th><th>Customer</th><th>Departure</th><th>Balance</th><th>Status</th><th>Actions</th></tr></thead><tbody>{rows.map((booking) => <tr key={booking.id}><td><RecordCheckbox id={booking.id} /></td><td><strong>{booking.reference}</strong><span className="cell-sub">{booking.packageName}</span></td><td>{customers.find((item) => item.id === booking.customerId)?.name || 'Customer unavailable'}</td><td>{shortDate(booking.departureDate)}<span className="cell-sub">to {shortDate(booking.returnDate)}</span></td><td><strong>{money(bookingBalance(booking, payments))}</strong></td><td><Badge>{booking.status}</Badge></td><td><RowActions primary={<ViewRecordButton label={`View booking ${booking.reference}`} onClick={() => setSelectedBookingId(booking.id)}/>} actions={[{ label: 'Generate document', icon: FileText, onClick: () => navigate(`/documents?type=booking&id=${encodeURIComponent(booking.id)}`) }, { label: 'Edit', icon: Pencil, onClick: () => { setSelectedBookingId(booking.id); setEditing({ type: 'booking', id: booking.id }); setAction('booking'); setInlineEditOpen(true) } }, { label: 'Delete', icon: Trash2, danger: true, onClick: () => confirmRecordDelete('booking', booking.id, `booking ${booking.reference}`, deleteRecords) }]}/></td></tr>)}</tbody></table>{!rows.length && <EmptyState title="No bookings found" text="Adjust the search or filters, or create a booking."/>}</TableShell>
   </Module>
 }
 
@@ -418,14 +432,15 @@ export function PaymentsPage() {
   const rows = payments.filter((item) => (!controls.filter || item.status === controls.filter) && `${item.reference} ${item.transactionReference} ${item.purpose} ${customers.find((c) => c.id === item.customerId)?.name}`.toLowerCase().includes(controls.query.toLowerCase()))
   const total = payments.filter((item) => item.status === 'Confirmed').reduce((sum, item) => sum + item.amount, 0)
   const balance = bookings.reduce((sum, booking) => sum + bookingBalance(booking, payments), 0)
-  return <Module title="Payments & balances" description="Customer money received, transaction status and calculated booking balances." actionLabel="Record payment" actionType="payment" options={['Confirmed', 'Pending', 'Reversed', 'Failed']} {...controls} detailsPanel={selectedPayment ? <RecordDetailsPanel type="payment" id={selectedPayment.id} title={selectedPayment.reference} subtitle={paymentCustomer?.name || 'Customer unavailable'} sections={[
+  const paymentReport = rows.map((item) => ({ id: item.id, reference: item.reference, date: item.date, customer: customers.find((customer) => customer.id === item.customerId)?.name || 'Customer unavailable', amount: item.amount, purpose: item.purpose, method: item.method, status: item.status, transactionReference: item.transactionReference || '', booking: bookings.find((booking) => booking.id === item.bookingId)?.reference || '' }))
+  return <Module title="Payments & balances" description="Customer money received, transaction status and calculated booking balances." actionLabel="Record payment" actionType="payment" secondaryAction={<Button variant="secondary" onClick={() => exportRecords(paymentReport, 'routehq-payment-report.csv')}><Download size={16}/> Export payment report</Button>} options={['Confirmed', 'Pending', 'Reversed', 'Failed']} {...controls} detailsPanel={selectedPayment ? <RecordDetailsPanel type="payment" id={selectedPayment.id} title={selectedPayment.reference} subtitle={paymentCustomer?.name || 'Customer unavailable'} sections={[
     { title: 'Payment details', items: [{ label: 'Amount', value: money(selectedPayment.amount), emphasis: true }, { label: 'Date received', value: shortDate(selectedPayment.date) }, { label: 'Purpose', value: selectedPayment.purpose }, { label: 'Method', value: selectedPayment.method }, { label: 'Status', value: <Badge>{selectedPayment.status}</Badge> }, { label: 'Transaction reference', value: selectedPayment.transactionReference }] },
     { title: 'Related records', items: [{ label: 'Customer', value: paymentCustomer ? `${paymentCustomer.name} · ${paymentCustomer.reference}` : undefined }, { label: 'Booking', value: paymentBooking ? `${paymentBooking.reference} · ${paymentBooking.packageName}` : 'Not linked to a booking' }, { label: 'Booking balance', value: paymentBooking ? money(bookingBalance(paymentBooking, payments)) : 'Not applicable' }] },
     { title: 'Reversal', items: [{ label: 'Reason', value: selectedPayment.reversalReason || 'Not reversed' }] },
     { title: 'Supporting documents', content: <RecordDocuments ownerType="payment" ownerId={selectedPayment.id}/> },
   ]} onClose={() => setSelectedPaymentId(null)} /> : null}>
     <div className="finance-summary"><div><span>Confirmed payments</span><strong>{money(total)}</strong></div><div><span>Total outstanding</span><strong>{money(balance)}</strong></div><div><span>Pending review</span><strong>{money(payments.filter((item) => item.status === 'Pending').reduce((sum, item) => sum + item.amount, 0))}</strong></div></div>
-    <TableShell><table><thead><tr><th>Payment</th><th>Customer</th><th>Amount</th><th>Status</th><th>Actions</th></tr></thead><tbody>{rows.map((item) => <tr key={item.id}><td><strong>{item.reference}</strong><span className="cell-sub">{shortDate(item.date)}</span></td><td><IdentityCell name={customers.find((customer) => customer.id === item.customerId)?.name || 'Customer unavailable'}/></td><td><strong>{money(item.amount)}</strong></td><td>{item.status === 'Pending' ? <Badge>Awaiting confirmation</Badge> : item.status === 'Failed' ? <Badge>Failed · Review</Badge> : item.status === 'Reversed' ? <Badge>Reversed</Badge> : <Badge>Confirmed</Badge>}</td><td><RowActions primary={<ViewRecordButton label={`View payment ${item.reference}`} onClick={() => setSelectedPaymentId(item.id)}/>} actions={[...(item.status === 'Pending' ? [{ label: 'Edit', onClick: () => { setSelectedPaymentId(item.id); setEditing({ type: 'payment', id: item.id }); setAction('payment'); setInlineEditOpen(true) } }] : []), ...(item.status === 'Confirmed' ? [{ label: 'Reverse payment', danger: true, onClick: () => { const reason = window.prompt('Enter the reason for reversing this payment.'); if (reason?.trim()) reversePayment(item.id, reason) } }] : [])]}/></td></tr>)}</tbody></table></TableShell><p className="info-note"><Info size={16} /> Only confirmed payments reduce balances. Reversed payments remain visible and do not reduce what the customer owes.</p></Module>
+    <TableShell><table><thead><tr><th>Payment</th><th>Customer</th><th>Amount</th><th>Status</th><th>Actions</th></tr></thead><tbody>{rows.map((item) => <tr key={item.id}><td><strong>{item.reference}</strong><span className="cell-sub">{shortDate(item.date)}</span></td><td><IdentityCell name={customers.find((customer) => customer.id === item.customerId)?.name || 'Customer unavailable'}/></td><td><strong>{money(item.amount)}</strong></td><td>{item.status === 'Pending' ? <Badge>Awaiting confirmation</Badge> : item.status === 'Failed' ? <Badge>Failed · Review</Badge> : item.status === 'Reversed' ? <Badge>Reversed</Badge> : <Badge>Confirmed</Badge>}</td><td><RowActions primary={<ViewRecordButton label={`View payment ${item.reference}`} onClick={() => setSelectedPaymentId(item.id)}/>} actions={[...(item.status === 'Pending' ? [{ label: 'Edit', icon: Pencil, onClick: () => { setSelectedPaymentId(item.id); setEditing({ type: 'payment', id: item.id }); setAction('payment'); setInlineEditOpen(true) } }] : []), ...(item.status === 'Confirmed' ? [{ label: 'Reverse payment', icon: RotateCcw, danger: true, onClick: () => { const reason = window.prompt('Enter the reason for reversing this payment.'); if (reason?.trim()) reversePayment(item.id, reason) } }] : [])]}/></td></tr>)}</tbody></table></TableShell><p className="info-note"><Info size={16} /> Only confirmed payments reduce balances. Reversed payments remain visible and do not reduce what the customer owes.</p></Module>
 }
 
 export function SuppliersPage() {

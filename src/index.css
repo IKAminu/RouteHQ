@@ -4599,7 +4599,9 @@
 .followup-status.is-overdue{color:#a65b2b}
 .page-header-actions{display:flex;align-items:center;gap:.55rem;flex-wrap:wrap}
 
-/* Nested corner alignment: set these variables on a card/container and use .radius-nested on its inner control.
-   Small insets subtract padding and border; the half-radius floor prevents pinched corners. */
+/* Nested corners: small insets follow the shared-circle geometry; larger insets ease back to the control's own radius. */
 .radius-parent{--outer-radius:12px;--nested-padding:4px;--nested-border:1px;--nested-own-radius:8px}
-.radius-nested{border-radius:max(calc(var(--outer-radius) / 2),min(var(--nested-own-radius),calc(var(--outer-radius) - var(--nested-padding) - var(--nested-border))))}
+.radius-nested{--nested-inset:calc(var(--nested-padding) + var(--nested-border));--nested-floor:calc(var(--outer-radius) / 2);--nested-raw:calc(var(--outer-radius) - var(--nested-inset));--nested-blend:clamp(0,calc((var(--nested-inset) - var(--outer-radius)) / var(--outer-radius)),1);border-radius:clamp(var(--nested-floor),calc(max(var(--nested-floor),var(--nested-raw)) * (1 - var(--nested-blend)) + var(--nested-own-radius) * var(--nested-blend)),var(--nested-own-radius))}
+
+/* Common interactive surfaces inherit the same nested-corner geometry when placed inside rounded cards. */
+.card .button,.card button.radius-nested,.card input.radius-nested,.card select.radius-nested{--outer-radius:var(--card-radius,12px);--nested-padding:var(--card-padding,4px);--nested-border:var(--card-border-width,1px)}

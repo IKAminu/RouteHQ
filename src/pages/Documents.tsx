@@ -87,7 +87,7 @@ export function DocumentsPage() {
     : type === 'customer'
       ? customers.map((item) => ({ value:item.id, label:`${item.name} · ${item.reference}` }))
       : bookings.map((item) => ({ value:item.id, label:`${item.reference} · ${customers.find(c=>c.id===item.customerId)?.name || 'Customer'}` })), [type,leads,customers,bookings])
-  useEffect(() => { if (!options.some((item)=>item.value===recordId)) setRecordId(options[0]?.value || '') }, [options,recordId])
+  useEffect(() => { if (!options.length) return; if (!options.some((item)=>item.value===recordId)) setRecordId(options[0]?.value || '') }, [options,recordId])
 
   const generate = () => {
     if (!agency) return

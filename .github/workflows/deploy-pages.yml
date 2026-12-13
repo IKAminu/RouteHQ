@@ -68,7 +68,7 @@ jobs:
         uses: actions/deploy-pages@v4
 
   publish-changelog:
-    if: \${{ github.event_name == 'push' && needs.build-and-deploy.result == 'success' }}
+    if: ${{ github.event_name == 'push' && needs.build-and-deploy.result == 'success' }}
     needs: build-and-deploy
     runs-on: ubuntu-latest
     steps:
@@ -76,9 +76,9 @@ jobs:
         env:
           SUPABASE_URL: https://viohesitrhrtkulcdnqk.supabase.co
           SUPABASE_PUBLISHABLE_KEY: sb_publishable_MCGMXtcnCTL5nuSoq8WOwA_-sQI3uVu
-          GITHUB_REPOSITORY: \${{ github.repository }}
-          GITHUB_RUN_ID: \${{ github.run_id }}
-          GITHUB_SHA: \${{ github.sha }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          GITHUB_RUN_ID: ${{ github.run_id }}
+          GITHUB_SHA: ${{ github.sha }}
         run: |
           curl --fail-with-body --silent --show-error \\
             --request POST "$SUPABASE_URL/functions/v1/routehq-changelog-release" \\

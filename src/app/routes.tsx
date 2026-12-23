@@ -12,6 +12,7 @@ export const router = createBrowserRouter([
       { index: true, lazy: async () => ({ Component: (await import('@/pages/Dashboard')).Dashboard }) },
       { path: 'leads', lazy: async () => ({ Component: (await import('@/pages/Modules')).LeadsPage }) },
       { path: 'customers', lazy: async () => ({ Component: (await import('@/pages/Modules')).CustomersPage }) },
+      { path: 'products', lazy: async () => ({ Component: (await import('@/pages/Products')).ProductsPage }) },
       { path: 'packages', lazy: async () => ({ Component: (await import('@/pages/Modules')).PackagesPage }) },
       { path: 'bookings', lazy: async () => ({ Component: (await import('@/pages/Modules')).BookingsPage }) },
       { path: 'travellers', lazy: async () => ({ Component: (await import('@/pages/Modules')).TravellersPage }) },

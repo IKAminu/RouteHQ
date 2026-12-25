@@ -363,7 +363,7 @@ export function SettingsPage() {
         email: agency.email.trim() || null,
         phone: agency.phone.trim() || null,
         legal_name: agency.description.trim() || null,
-        website_url: agency.website.trim() || null,
+        website_url: agency.website.trim() ? (/^https?:\/\//i.test(agency.website.trim()) ? agency.website.trim() : `https://${agency.website.trim()}`) : null,
         country_code: agency.country.trim().toUpperCase().slice(0, 2) || 'NG',
         updated_at: new Date().toISOString(),
       }).eq('id', current.agency_id)

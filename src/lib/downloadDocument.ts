@@ -10,6 +10,8 @@ export async function downloadDocument(html:string, filename:string) {
   await Promise.all(Array.from(doc.images).map(img=>img.decode().catch(()=>{})));
   const canvasUrl='https://esm.sh/html2canvas@1.4.1';
   const {default:html2canvas}=await import(/* @vite-ignore */ canvasUrl);
+  doc.querySelectorAll('.footer,.print').forEach(el=>el.remove());
+  const style=doc.createElement('style');style.textContent='body{margin:0!important;padding:24px!important;max-width:none!important;box-shadow:none!important;width:794px!important}';doc.head.appendChild(style);
   const canvas=await html2canvas(doc.body,{scale:2,useCORS:true,backgroundColor:'#ffffff',windowWidth:794});
   const pdfUrl='https://esm.sh/jspdf@3.0.3';
   const {jsPDF}=await import(/* @vite-ignore */ pdfUrl);

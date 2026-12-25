@@ -8,7 +8,7 @@ import type { QuickActionType } from '@/types'
 export type RecordDetailItem = { label: string; value: ReactNode; emphasis?: boolean }
 export type RecordDetailSection = { title: string; items?: RecordDetailItem[]; content?: ReactNode }
 
-export function RecordDetailsPanel({ type, id, title, subtitle, initials, sections, children, onClose }: {
+export function RecordDetailsPanel({ type, id, title, subtitle, initials, sections, children, tertiaryAction, onClose }: {
   type?: QuickActionType
   id?: string
   title: string
@@ -16,6 +16,7 @@ export function RecordDetailsPanel({ type, id, title, subtitle, initials, sectio
   initials?: string
   sections: RecordDetailSection[]
   children?: ReactNode
+  tertiaryAction?: ReactNode
   onClose: () => void
 }) {
   const navigate = useNavigate()
@@ -46,6 +47,7 @@ export function RecordDetailsPanel({ type, id, title, subtitle, initials, sectio
         {section.content}
       </section>)}
       {children}
+      {tertiaryAction}
       {documentType && id && <button type="button" className="inline-flex items-center gap-2 rounded-lg px-3 py-2 text-sm text-[var(--color-muted)] hover:bg-neutral-500/10" onClick={() => navigate(`/documents?type=${documentType}&id=${encodeURIComponent(id)}`)}><FileText size={15}/> Generate document</button>}
     </div>}</div>
   </aside>

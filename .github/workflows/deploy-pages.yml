@@ -66,3 +66,19 @@ jobs:
       - name: Deploy RouteHQ application
         id: deployment
         uses: actions/deploy-pages@v4
+
+  publish-changelog:
+    if: ${{ github.event_name == 'push' && needs.build-and-deploy.result == 'success' }}
+    needs: build-and-deploy
+    runs-on: ubuntu-latest
+    steps:
+      - name: Publish verified production release to RouteHQ changelog
+        env:
+          SUPABASE_URL: https://viohesitrhrtkulcdnqk.supabase.co
+          SUPABASE_PUBLISHABLE_KEY: sb_publishable_MCGMXtcnCTL5nuSoq8WOwA_-sQI3uVu
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          GITHUB_RUN_ID: ${{ github.run_id }}
+          GITHUB_SHA: ${{ github.sha }}
+        run: |
+          payload="$(jq -n --arg repository "$GITHUB_REPOSITORY" --arg run_id "$GITHUB_RUN_ID" --arg sha "$GITHUB_SHA" '{repository:$repository,run_id:$run_id,sha:$sha}')"
+          curl --fail-with-body --silent --show-error --request POST "$SUPABASE_URL/functions/v1/routehq-changelog-release" --header "Content-Type: application/json" --header "apikey: $SUPABASE_PUBLISHABLE_KEY" --data "$payload"

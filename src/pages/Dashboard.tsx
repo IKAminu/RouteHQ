@@ -7,7 +7,21 @@ import { useAppStore } from '@/hooks/useAppStore'
 import { bookingBalance, confirmedPaid, daysFromToday, money, shortDate, todayDate, travellerCount } from '@/lib/business'
 
 export function Dashboard() {
-  const { mode, leads, bookings, customers, payments, travellers } = useAppStore()
+  const { mode, leads, bookings, customers, payments, travellers, packages } = useAppStore()
+  const [setup,setSetup] = useState<{logo_path?:string; email?:string; phone?:string; brand_primary?:string; brand_secondary?:string; brand_accent?:string}|null>(null)
+  useEffect(() => {
+    if (mode === 'demo' || !supabase) return
+    let active = true
+    const load = async () => {
+      const {data: context} = await supabase!.rpc('get_my_agency_context')
+      const agency = Array.isArray(context) ? context[0] : context
+      if (!agency?.agency_id) return
+      const {data} = await supabase!.from('agencies').select('logo_path,email,phone,brand_primary,brand_secondary,brand_accent').eq('id',agency.agency_id).single()
+      if (active && data) setSetup(data)
+    }
+    void load()
+    return () => { active = false }
+  }, [mode])
   const [greetingName, setGreetingName] = useState(mode === 'demo' ? 'guest' : 'there')
   const [trendRange, setTrendRange] = useState<'7d' | '30d' | '6m' | '12m'>('7d')
   const [hoveredTrendPoint, setHoveredTrendPoint] = useState<{ key: string; x: number; y: number } | null>(null)
@@ -109,16 +123,25 @@ export function Dashboard() {
 
   return <div className="page">
     <PageHeader title={`${greeting}, ${greetingName}`} description="Here is what needs attention across your agency today." action={<div className="date-chip"><CalendarDays size={16} /> {shortDate(todayDate())}</div>} />
-    {mode !== 'demo' && leads.length === 0 && customers.length === 0 && bookings.length === 0 && <section className="content-section rounded-2xl border border-neutral-200/80 p-5 dark:border-white/[0.08] sm:p-6">
-      <div className="section-title"><div><span className="eyebrow">GETTING STARTED</span><h2>Let’s get your agency ready</h2><p>Your workspace is ready. Complete a few essentials and add your first record to get value from RouteHQ.</p></div></div>
-      <div className="mt-5 grid gap-2 sm:grid-cols-2">
-        <Link to="/settings?tab=personal&section=profile" className="flex items-center gap-3 rounded-xl bg-neutral-50 p-4 transition-colors hover:bg-neutral-100 dark:bg-neutral-900/70 dark:hover:bg-neutral-900"><span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-neutral-200 text-xs font-semibold text-neutral-700 dark:bg-neutral-800 dark:text-neutral-200">01</span><span><strong>Complete your personal profile</strong><small className="mt-1 block text-xs text-neutral-500">Add your name, contact details and preferences.</small></span><ArrowRight size={17} /></Link>
-        <Link to="/settings" className="onboarding-step"><span className="onboarding-step-number">02</span><span><strong>Set up your agency details</strong><small className="mt-1 block text-xs text-neutral-500">Add your agency name, business contact and website.</small></span><ArrowRight size={17} /></Link>
-        <Link to="/leads" className="onboarding-step"><span className="onboarding-step-number">03</span><span><strong>Add your first lead</strong><small className="mt-1 block text-xs text-neutral-500">Bring an enquiry into RouteHQ and start tracking its progress.</small></span><ArrowRight size={17} /></Link>
-        <Link to="/customers" className="onboarding-step"><span className="onboarding-step-number">04</span><span><strong>Add your first customer</strong><small className="mt-1 block text-xs text-neutral-500">Create a customer record when you are ready.</small></span><ArrowRight size={17} /></Link>
-        <Link to="/packages" className="onboarding-step"><span className="onboarding-step-number">05</span><span><strong>Set up your travel packages</strong><small className="mt-1 block text-xs text-neutral-500">Build your catalogue before creating bookings.</small></span><ArrowRight size={17} /></Link>
-      </div>
-    </section>}
+    {mode !== 'demo' && (() => {
+      const steps = [
+        {label:'Complete your personal profile', to:'/settings?tab=personal&section=profile', done:greetingName !== 'there'},
+        {label:'Set up agency details', to:'/settings?tab=agency&section=profile', done:!!(setup?.email && setup?.phone)},
+        {label:'Upload agency logo', to:'/settings?tab=agency&section=profile', done:!!setup?.logo_path},
+        {label:'Set brand colours', to:'/settings?tab=agency&section=profile', done:!!(setup?.brand_primary && setup?.brand_secondary && setup?.brand_accent && (setup.brand_primary.toLowerCase() !== '#f97316' || setup.brand_secondary.toLowerCase() !== '#111111' || setup.brand_accent.toLowerCase() !== '#fed7aa'))},
+        {label:'Add or import leads', to:'/leads?import=1', done:leads.length>0},
+        {label:'Add or import customers', to:'/customers?import=1', done:customers.length>0},
+        {label:'Add or import packages', to:'/packages?import=1', done:packages.length>0},
+        {label:'Connect your website', to:'/settings?tab=integrations&section=connections', done:false},
+        {label:'Connect Meta Pixel and ads', to:'/settings?tab=integrations&section=connections', done:false}
+      ]
+      const completed = steps.filter(step => step.done).length
+      return <section className="content-section rounded-2xl border border-neutral-200/80 p-5 dark:border-white/[0.08] sm:p-6">
+        <div className="section-title"><div><span className="eyebrow">GETTING STARTED</span><h2>Set up your agency</h2><p>{completed} of {steps.length} steps complete</p></div></div>
+        <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-neutral-200 dark:bg-neutral-800"><div className="h-full bg-orange-500" style={{width: (completed / steps.length * 100) + '%'}}/></div>
+        <div className="mt-5 grid gap-2 sm:grid-cols-2">{steps.map((step,i) => <Link key={step.label} to={step.to} className="onboarding-step"><span className="onboarding-step-number">{step.done ? '✓' : String(i+1).padStart(2,'0')}</span><span><strong>{step.label}</strong><small className="mt-1 block text-xs text-neutral-500">{step.done ? 'Completed' : i >= 7 ? 'Contact the RouteHQ team for setup' : 'Continue setup'}</small></span><ArrowRight size={17}/></Link>)}</div>
+      </section>
+    })()}
     {mode === 'demo' && <section className="demo-banner"><div><strong>Demo workspace</strong><span>Sample records only. Changes stay in this session and are discarded when you leave.</span></div><Link to="/settings">View workspace settings <ArrowRight size={15} /></Link></section>}
     <section className="metrics-grid">{metrics.map(({ label, value, detail, icon: Icon, to }) => <Link className="metric" to={to} key={label}><div className="metric-head"><span>{label}</span><Icon size={18} /></div><strong>{value}</strong><p>{detail}</p></Link>)}</section>
     <section className="revenue-panel">

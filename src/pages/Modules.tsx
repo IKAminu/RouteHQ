@@ -153,7 +153,7 @@ function Toolbar({ query, setQuery, filter, setFilter, options, onExport, onImpo
 
 function Module({ title, description, actionLabel, actionType, secondaryAction, children, detailsPanel, options = [], query, setQuery, filter, setFilter, recordType, records = [] }: { title: string; description: string; actionLabel: string; actionType?: QuickActionType; secondaryAction?: React.ReactNode; children: React.ReactNode; detailsPanel?: React.ReactNode; options?: string[]; query: string; setQuery: (v: string) => void; filter: string; setFilter: (v: string) => void; recordType?: DeletableRecordType; records?: SelectableRecord[] }) {
   const { mode, setAction, deleteRecords } = useAppStore()
-  const [importOpen,setImportOpen] = useState(false)
+  const [importOpen,setImportOpen] = useState(() => new URLSearchParams(window.location.search).get('import') === '1')
   const [selectedIds, setSelectedIds] = useState<string[]>([])
   const ids = records.map((record) => record.id)
   const selectedRecords = records.filter((record) => selectedIds.includes(record.id))

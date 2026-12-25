@@ -7,7 +7,7 @@ import { useAppStore } from '@/hooks/useAppStore'
 import { bookingBalance, confirmedPaid, daysFromToday, money, shortDate, todayDate, travellerCount } from '@/lib/business'
 
 export function Dashboard() {
-  const { mode, leads, bookings, customers, payments, travellers, packages } = useAppStore()
+  const { mode, leads, bookings, customers, payments, travellers } = useAppStore()
   const [setup,setSetup] = useState<{logo_path?:string; email?:string; phone?:string; brand_primary?:string; brand_secondary?:string; brand_accent?:string}|null>(null)
   useEffect(() => {
     if (mode === 'demo' || !supabase) return
@@ -143,8 +143,8 @@ export function Dashboard() {
       </section>
     })()}
     {mode === 'demo' && <section className="demo-banner"><div><strong>Demo workspace</strong><span>Sample records only. Changes stay in this session and are discarded when you leave.</span></div><Link to="/settings">View workspace settings <ArrowRight size={15} /></Link></section>}
-    <section className="metrics-grid">{metrics.map(({ label, value, detail, icon: Icon, to }) => <Link className="metric" to={to} key={label}><div className="metric-head"><span>{label}</span><Icon size={18} /></div><strong>{value}</strong><p>{detail}</p></Link>)}</section>
-    <section className="revenue-panel">
+    <section className="metrics-grid">{metrics.filter((_,i) => [activeLeads.length,activeBookings.length,received,outstanding,abroad.length,bookings.filter(b => !['Completed','Cancelled'].includes(b.status) && daysFromToday(b.returnDate)>=0 && daysFromToday(b.returnDate)<=10).length][i] > 0).map(({ label, value, detail, icon: Icon, to }) => <Link className="metric" to={to} key={label}><div className="metric-head"><span>{label}</span><Icon size={18} /></div><strong>{value}</strong><p>{detail}</p></Link>)}</section>
+    {bookings.length > 0 && <section className="revenue-panel">
       <div className="revenue-panel-head">
         <div>
           <span className="eyebrow">BOOKING PERFORMANCE · {trendRange === '7d' ? 'LAST 7 DAYS' : trendRange === '30d' ? 'LAST 30 DAYS' : trendRange === '6m' ? 'LAST 6 MONTHS' : 'LAST 12 MONTHS'}</span>
@@ -193,9 +193,9 @@ export function Dashboard() {
         </svg>
         <div className="revenue-axis" style={{ gridTemplateColumns: `repeat(${bookingTrend.length}, minmax(0, 1fr))` }}>{bookingTrend.map((day) => <span key={day.key}>{day.label}</span>)}</div>
       </div>
-    </section>
+    </section>}
     <div className="dashboard-grid">
-      <section className="content-section span-two">
+      {upcoming.length > 0 && <section className="content-section span-two">
         <div className="section-title"><div><h2>Upcoming departures</h2><p>Bookings departing in the next seven days.</p></div><Link to="/bookings">View all <ArrowRight size={15} /></Link></div>
         <TableShell><table><thead><tr><th>Booking</th><th>Customer</th><th>Package</th><th>Departure</th><th>Travellers</th><th>Status</th><th>Requirements</th></tr></thead><tbody>{upcoming.map((booking) => {
           const customer = customers.find((item) => item.id === booking.customerId)
@@ -203,22 +203,22 @@ export function Dashboard() {
           const missing = travellers.filter((item) => item.bookingId === booking.id && !item.documentsComplete).length
           return <tr key={booking.id}><td><strong>{booking.reference}</strong></td><td>{customer?.name}</td><td>{booking.packageName}</td><td>{shortDate(booking.departureDate)}</td><td>{count}</td><td><Badge>{booking.status}</Badge></td><td>{!count ? 'Add travellers' : missing ? `${missing} document check${missing > 1 ? 's' : ''}` : 'Ready'}</td></tr>
         })}</tbody></table>{!upcoming.length && <div className="empty"><strong>No upcoming departures</strong><p>Bookings departing within the next seven days will appear here.</p></div>}</TableShell>
-      </section>
-      <section className="content-section">
+      </section>}
+      {leads.some(l => l.followUp && daysFromToday(l.followUp)<=1 && !['Converted','Lost','Not Interested'].includes(l.status)) && <section className="content-section">
         <div className="section-title"><div><h2>Pending follow-ups</h2><p>Due and overdue lead activity.</p></div><Link to="/leads">Open leads</Link></div>
         <div className="list">{leads.filter((lead) => lead.followUp && daysFromToday(lead.followUp) <= 1 && !['Converted', 'Lost', 'Not Interested'].includes(lead.status)).map((lead) => <div className="list-row" key={lead.id}><div className="avatar">{lead.name.split(' ').map((part) => part[0]).join('')}</div><div><strong>{lead.name}</strong><span>{lead.service} · {lead.source}</span></div><div className="list-end"><Badge>{lead.status}</Badge><small>{daysFromToday(lead.followUp!) < 0 ? 'Overdue' : 'Due today'}</small></div></div>)}</div>{!leads.some((lead) => lead.followUp && daysFromToday(lead.followUp) <= 1 && !['Converted', 'Lost', 'Not Interested'].includes(lead.status)) && <div className="empty"><strong>No follow-ups due</strong><p>There are no overdue or due-today lead follow-ups.</p></div>}
-      </section>
-      <section className="content-section">
+      </section>}
+      {abroad.length > 0 && <section className="content-section">
         <div className="section-title"><div><h2>Currently abroad</h2><p>Travel has commenced; not marked returned.</p></div><Link to="/travellers">Operations</Link></div>
         <div className="list">{abroad.map((traveller) => {
           const booking = bookings.find((item) => item.id === traveller.bookingId)!
           return <div className="list-row" key={traveller.id}><div className="avatar">{traveller.name.split(' ').map((part) => part[0]).join('')}</div><div><strong>{traveller.name}</strong><span>{booking?.reference || 'Booking unavailable'} · {booking?.packageName || 'No package details'}</span></div><div className="list-end"><Badge>{traveller.status}</Badge><small>{booking ? `Returns ${shortDate(booking.returnDate)}` : 'Check booking link'}</small></div></div>
         })}</div>{!abroad.length && <div className="empty"><strong>No travellers currently abroad</strong><p>Travellers marked Abroad will appear here.</p></div>}
-      </section>
-      <section className="content-section span-two">
+      </section>}
+      {outstanding > 0 && <section className="content-section span-two">
         <div className="section-title"><div><h2>Outstanding balances</h2><p>Calculated from agreed prices and confirmed transactions.</p></div><Link to="/payments">Finance overview</Link></div>
         <TableShell><table><thead><tr><th>Customer</th><th>Booking</th><th>Agreed price</th><th>Confirmed paid</th><th>Outstanding</th></tr></thead><tbody>{bookings.filter((booking) => bookingBalance(booking, payments) > 0).slice(0, 4).map((booking) => <tr key={booking.id}><td>{customers.find((item) => item.id === booking.customerId)?.name}</td><td><strong>{booking.reference}</strong></td><td>{money(booking.agreedPrice)}</td><td>{money(confirmedPaid(booking.id, payments))}</td><td><strong>{money(bookingBalance(booking, payments))}</strong></td></tr>)}</tbody></table>{!bookings.some((booking) => bookingBalance(booking, payments) > 0) && <div className="empty"><strong>No outstanding balances</strong><p>Bookings with an unpaid balance will appear here.</p></div>}</TableShell>
-      </section>
+      </section>}
     </div>
   </div>
 }

@@ -8,6 +8,23 @@ import { bookingBalance, confirmedPaid, daysFromToday, money, shortDate, todayDa
 
 export function Dashboard() {
   const { mode, leads, bookings, customers, payments, travellers } = useAppStore()
+  const [setupAgency,setSetupAgency] = useState('')
+  const [dismissed,setDismissed] = useState(false)
+  const [setup,setSetup] = useState<{logo_path?:string; email?:string; phone?:string; brand_primary?:string; brand_secondary?:string; brand_accent?:string}|null>(null)
+  useEffect(() => {
+    if (mode === 'demo' || !supabase) return
+    let active = true
+    const load = async () => {
+      const {data: context} = await supabase!.rpc('get_my_agency_context')
+      const agency = Array.isArray(context) ? context[0] : context
+      if (!agency?.agency_id) return
+      if (active) { setSetupAgency(agency.agency_id); setDismissed(localStorage.getItem('routehq-onboarding-dismissed:' + agency.agency_id) === '1') }
+      const {data} = await supabase!.from('agencies').select('logo_path,email,phone,brand_primary,brand_secondary,brand_accent').eq('id',agency.agency_id).single()
+      if (active && data) setSetup(data)
+    }
+    void load()
+    return () => { active = false }
+  }, [mode])
   const [greetingName, setGreetingName] = useState(mode === 'demo' ? 'guest' : 'there')
   const [trendRange, setTrendRange] = useState<'7d' | '30d' | '6m' | '12m'>('7d')
   const [hoveredTrendPoint, setHoveredTrendPoint] = useState<{ key: string; x: number; y: number } | null>(null)
@@ -107,21 +124,31 @@ export function Dashboard() {
     { label: 'Upcoming returns', value: bookings.filter((booking) => !['Completed', 'Cancelled'].includes(booking.status) && daysFromToday(booking.returnDate) >= 0 && daysFromToday(booking.returnDate) <= 10).length, detail: 'Within the next 10 days', icon: PlaneLanding, to: '/travellers' },
   ]
 
+  const visibleMetrics = metrics.filter((_,i) => [activeLeads.length,activeBookings.length,received,outstanding,abroad.length,bookings.filter(b => !['Completed','Cancelled'].includes(b.status) && daysFromToday(b.returnDate)>=0 && daysFromToday(b.returnDate)<=10).length][i] > 0)
   return <div className="page">
     <PageHeader title={`${greeting}, ${greetingName}`} description="Here is what needs attention across your agency today." action={<div className="date-chip"><CalendarDays size={16} /> {shortDate(todayDate())}</div>} />
-    {mode !== 'demo' && leads.length === 0 && customers.length === 0 && bookings.length === 0 && <section className="content-section rounded-2xl border border-neutral-200/80 p-5 dark:border-white/[0.08] sm:p-6">
-      <div className="section-title"><div><span className="eyebrow">GETTING STARTED</span><h2>Let’s get your agency ready</h2><p>Your workspace is ready. Complete a few essentials and add your first record to get value from RouteHQ.</p></div></div>
-      <div className="mt-5 grid gap-2 sm:grid-cols-2">
-        <Link to="/settings?tab=personal&section=profile" className="flex items-center gap-3 rounded-xl bg-neutral-50 p-4 transition-colors hover:bg-neutral-100 dark:bg-neutral-900/70 dark:hover:bg-neutral-900"><span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-neutral-200 text-xs font-semibold text-neutral-700 dark:bg-neutral-800 dark:text-neutral-200">01</span><span><strong>Complete your personal profile</strong><small className="mt-1 block text-xs text-neutral-500">Add your name, contact details and preferences.</small></span><ArrowRight size={17} /></Link>
-        <Link to="/settings" className="onboarding-step"><span className="onboarding-step-number">02</span><span><strong>Set up your agency details</strong><small className="mt-1 block text-xs text-neutral-500">Add your agency name, business contact and website.</small></span><ArrowRight size={17} /></Link>
-        <Link to="/leads" className="onboarding-step"><span className="onboarding-step-number">03</span><span><strong>Add your first lead</strong><small className="mt-1 block text-xs text-neutral-500">Bring an enquiry into RouteHQ and start tracking its progress.</small></span><ArrowRight size={17} /></Link>
-        <Link to="/customers" className="onboarding-step"><span className="onboarding-step-number">04</span><span><strong>Add your first customer</strong><small className="mt-1 block text-xs text-neutral-500">Create a customer record when you are ready.</small></span><ArrowRight size={17} /></Link>
-        <Link to="/packages" className="onboarding-step"><span className="onboarding-step-number">05</span><span><strong>Set up your travel packages</strong><small className="mt-1 block text-xs text-neutral-500">Build your catalogue before creating bookings.</small></span><ArrowRight size={17} /></Link>
-      </div>
-    </section>}
+    {mode !== 'demo' && !dismissed && (() => {
+      const steps = [
+        {label:'Complete your personal profile', to:'/settings?tab=personal&section=profile', done:greetingName !== 'there'},
+        {label:'Set up agency details', to:'/settings?tab=agency&section=profile', done:!!(setup?.email && setup?.phone)},
+        {label:'Upload agency logo', to:'/settings?tab=agency&section=profile', done:!!setup?.logo_path},
+        {label:'Set brand colours', to:'/settings?tab=agency&section=profile', done:!!(setup?.brand_primary && setup?.brand_secondary && setup?.brand_accent && (setup.brand_primary.toLowerCase() !== '#f97316' || setup.brand_secondary.toLowerCase() !== '#111111' || setup.brand_accent.toLowerCase() !== '#fed7aa'))},
+        {label:'Add or import leads', to:'/leads?import=1', done:leads.length>0},
+        {label:'Add or import customers', to:'/customers?import=1', done:customers.length>0},
+        {label:'Add or import packages', to:'/packages?import=1', done:packages.length>0},
+        {label:'Connect your website', to:'/settings?tab=integrations&section=connections', done:false},
+        {label:'Connect Meta Pixel and ads', to:'/settings?tab=integrations&section=connections', done:false}
+      ]
+      const completed = steps.filter(step => step.done).length
+      return <section className="content-section rounded-2xl border border-neutral-200/80 p-5 dark:border-white/[0.08] sm:p-6">
+        <div className="section-title"><div><span className="eyebrow">GETTING STARTED</span><h2>Set up your agency</h2><p>{completed} of {steps.length} steps complete</p></div>{visibleMetrics.length >= 2 && setupAgency && <button type="button" className="text-sm underline" onClick={() => { localStorage.setItem("routehq-onboarding-dismissed:" + setupAgency, "1"); setDismissed(true) }}>Dismiss setup checklist</button>}</div>
+        <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-neutral-200 dark:bg-neutral-800"><div className="h-full bg-orange-500" style={{width: (completed / steps.length * 100) + '%'}}/></div>
+        <div className="mt-5 grid gap-2 sm:grid-cols-2">{steps.map((step,i) => <Link key={step.label} to={step.to} className="onboarding-step"><span className="onboarding-step-number">{step.done ? '✓' : String(i+1).padStart(2,'0')}</span><span><strong>{step.label}</strong><small className="mt-1 block text-xs text-neutral-500">{step.done ? 'Completed' : i >= 7 ? 'Contact the RouteHQ team for setup' : 'Continue setup'}</small></span><ArrowRight size={17}/></Link>)}</div>
+      </section>
+    })()}
     {mode === 'demo' && <section className="demo-banner"><div><strong>Demo workspace</strong><span>Sample records only. Changes stay in this session and are discarded when you leave.</span></div><Link to="/settings">View workspace settings <ArrowRight size={15} /></Link></section>}
-    <section className="metrics-grid">{metrics.map(({ label, value, detail, icon: Icon, to }) => <Link className="metric" to={to} key={label}><div className="metric-head"><span>{label}</span><Icon size={18} /></div><strong>{value}</strong><p>{detail}</p></Link>)}</section>
-    <section className="revenue-panel">
+    <section className="metrics-grid">{visibleMetrics.map(({ label, value, detail, icon: Icon, to }) => <Link className="metric" to={to} key={label}><div className="metric-head"><span>{label}</span><Icon size={18} /></div><strong>{value}</strong><p>{detail}</p></Link>)}</section>
+    {bookings.length > 0 && <section className="revenue-panel">
       <div className="revenue-panel-head">
         <div>
           <span className="eyebrow">BOOKING PERFORMANCE · {trendRange === '7d' ? 'LAST 7 DAYS' : trendRange === '30d' ? 'LAST 30 DAYS' : trendRange === '6m' ? 'LAST 6 MONTHS' : 'LAST 12 MONTHS'}</span>
@@ -170,9 +197,9 @@ export function Dashboard() {
         </svg>
         <div className="revenue-axis" style={{ gridTemplateColumns: `repeat(${bookingTrend.length}, minmax(0, 1fr))` }}>{bookingTrend.map((day) => <span key={day.key}>{day.label}</span>)}</div>
       </div>
-    </section>
+    </section>}
     <div className="dashboard-grid">
-      <section className="content-section span-two">
+      {upcoming.length > 0 && <section className="content-section span-two">
         <div className="section-title"><div><h2>Upcoming departures</h2><p>Bookings departing in the next seven days.</p></div><Link to="/bookings">View all <ArrowRight size={15} /></Link></div>
         <TableShell><table><thead><tr><th>Booking</th><th>Customer</th><th>Package</th><th>Departure</th><th>Travellers</th><th>Status</th><th>Requirements</th></tr></thead><tbody>{upcoming.map((booking) => {
           const customer = customers.find((item) => item.id === booking.customerId)
@@ -180,22 +207,22 @@ export function Dashboard() {
           const missing = travellers.filter((item) => item.bookingId === booking.id && !item.documentsComplete).length
           return <tr key={booking.id}><td><strong>{booking.reference}</strong></td><td>{customer?.name}</td><td>{booking.packageName}</td><td>{shortDate(booking.departureDate)}</td><td>{count}</td><td><Badge>{booking.status}</Badge></td><td>{!count ? 'Add travellers' : missing ? `${missing} document check${missing > 1 ? 's' : ''}` : 'Ready'}</td></tr>
         })}</tbody></table>{!upcoming.length && <div className="empty"><strong>No upcoming departures</strong><p>Bookings departing within the next seven days will appear here.</p></div>}</TableShell>
-      </section>
-      <section className="content-section">
+      </section>}
+      {leads.some(l => l.followUp && daysFromToday(l.followUp)<=1 && !['Converted','Lost','Not Interested'].includes(l.status)) && <section className="content-section">
         <div className="section-title"><div><h2>Pending follow-ups</h2><p>Due and overdue lead activity.</p></div><Link to="/leads">Open leads</Link></div>
         <div className="list">{leads.filter((lead) => lead.followUp && daysFromToday(lead.followUp) <= 1 && !['Converted', 'Lost', 'Not Interested'].includes(lead.status)).map((lead) => <div className="list-row" key={lead.id}><div className="avatar">{lead.name.split(' ').map((part) => part[0]).join('')}</div><div><strong>{lead.name}</strong><span>{lead.service} · {lead.source}</span></div><div className="list-end"><Badge>{lead.status}</Badge><small>{daysFromToday(lead.followUp!) < 0 ? 'Overdue' : 'Due today'}</small></div></div>)}</div>{!leads.some((lead) => lead.followUp && daysFromToday(lead.followUp) <= 1 && !['Converted', 'Lost', 'Not Interested'].includes(lead.status)) && <div className="empty"><strong>No follow-ups due</strong><p>There are no overdue or due-today lead follow-ups.</p></div>}
-      </section>
-      <section className="content-section">
+      </section>}
+      {abroad.length > 0 && <section className="content-section">
         <div className="section-title"><div><h2>Currently abroad</h2><p>Travel has commenced; not marked returned.</p></div><Link to="/travellers">Operations</Link></div>
         <div className="list">{abroad.map((traveller) => {
           const booking = bookings.find((item) => item.id === traveller.bookingId)!
           return <div className="list-row" key={traveller.id}><div className="avatar">{traveller.name.split(' ').map((part) => part[0]).join('')}</div><div><strong>{traveller.name}</strong><span>{booking?.reference || 'Booking unavailable'} · {booking?.packageName || 'No package details'}</span></div><div className="list-end"><Badge>{traveller.status}</Badge><small>{booking ? `Returns ${shortDate(booking.returnDate)}` : 'Check booking link'}</small></div></div>
         })}</div>{!abroad.length && <div className="empty"><strong>No travellers currently abroad</strong><p>Travellers marked Abroad will appear here.</p></div>}
-      </section>
-      <section className="content-section span-two">
+      </section>}
+      {outstanding > 0 && <section className="content-section span-two">
         <div className="section-title"><div><h2>Outstanding balances</h2><p>Calculated from agreed prices and confirmed transactions.</p></div><Link to="/payments">Finance overview</Link></div>
         <TableShell><table><thead><tr><th>Customer</th><th>Booking</th><th>Agreed price</th><th>Confirmed paid</th><th>Outstanding</th></tr></thead><tbody>{bookings.filter((booking) => bookingBalance(booking, payments) > 0).slice(0, 4).map((booking) => <tr key={booking.id}><td>{customers.find((item) => item.id === booking.customerId)?.name}</td><td><strong>{booking.reference}</strong></td><td>{money(booking.agreedPrice)}</td><td>{money(confirmedPaid(booking.id, payments))}</td><td><strong>{money(bookingBalance(booking, payments))}</strong></td></tr>)}</tbody></table>{!bookings.some((booking) => bookingBalance(booking, payments) > 0) && <div className="empty"><strong>No outstanding balances</strong><p>Bookings with an unpaid balance will appear here.</p></div>}</TableShell>
-      </section>
+      </section>}
     </div>
   </div>
 }

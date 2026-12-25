@@ -7,7 +7,7 @@ import { useAppStore } from '@/hooks/useAppStore'
 import { bookingBalance, confirmedPaid, daysFromToday, money, shortDate, todayDate, travellerCount } from '@/lib/business'
 
 export function Dashboard() {
-  const { mode, leads, bookings, customers, payments, travellers } = useAppStore()
+  const { mode, leads, bookings, customers, payments, travellers, packages } = useAppStore()
   const [setupAgency,setSetupAgency] = useState('')
   const [dismissed,setDismissed] = useState(false)
   const [setup,setSetup] = useState<{logo_path?:string; email?:string; phone?:string; brand_primary?:string; brand_secondary?:string; brand_accent?:string}|null>(null)

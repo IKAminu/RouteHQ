@@ -1,0 +1,21 @@
+/* Glass layer. Blur is only on chrome and overlays; data surfaces stay nearly opaque for legibility. */
+:root{--glass:rgb(255 255 255/.66);--glass-data:rgb(255 255 255/.88);--glass-pop:rgb(255 255 255/.9);--edge:rgb(24 30 42/.09);--shine:rgb(255 255 255/.8);--glow-a:rgb(232 117 33/.16);--glow-b:rgb(74 116 220/.14);--lift:0 8px 28px rgb(30 36 50/.07)}
+:root[data-theme='dark']{--glass:rgb(24 29 38/.55);--glass-data:rgb(19 23 30/.86);--glass-pop:rgb(25 30 39/.9);--edge:rgb(255 255 255/.09);--shine:rgb(255 255 255/.06);--glow-a:rgb(240 120 36/.15);--glow-b:rgb(72 110 210/.16);--lift:0 10px 32px rgb(0 0 0/.3)}
+html body{background:radial-gradient(60rem 40rem at 90% -5%,var(--glow-a),transparent 65%),radial-gradient(55rem 45rem at 5% 100%,var(--glow-b),transparent 65%),var(--background) fixed !important}
+#root .app-shell,#root .main-column,#root .app-shell main{background:transparent}
+#root .sidebar,#root .topbar{background:var(--glass);border-color:var(--edge);backdrop-filter:blur(22px) saturate(150%);-webkit-backdrop-filter:blur(22px) saturate(150%)}
+#root .metric,#root .content-section,#root .revenue-panel,#root .table-shell{background:var(--glass-data);border:1px solid var(--edge);border-radius:14px;box-shadow:inset 0 1px 0 var(--shine),var(--lift)}
+#root .table-shell table,#root .table-shell tbody tr,#root .table-shell td{background:transparent}
+#root .table-shell tbody tr:hover{background:color-mix(in srgb,var(--primary) 7%,transparent)}
+#root .table-shell th{background:color-mix(in srgb,var(--foreground) 4%,transparent);font-size:.75rem}
+#root .table-shell td{font-size:.875rem}
+#root .table-shell td span:not(.badge,.record-avatar),#root .table-shell td small{font-size:.75rem}
+#root .table-shell :is(th,td).num{text-align:right;font-variant-numeric:tabular-nums}
+#root :is(.row-action-menu,.followup-scheduler-menu,.account-popover,.modal){background:var(--glass-pop);border:1px solid var(--edge);backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px)}
+#root .table-search input.field{padding-left:2.4rem}
+#root .table-search svg{z-index:1;pointer-events:none;top:50%;translate:0 -50%}
+html #root .badge-warning{background:var(--color-warning-soft)!important;border-color:var(--color-warning-border)!important;color:#8a5200!important}
+html[data-theme="dark"] #root .badge-warning,html.dark #root .badge-warning{color:#f5c36b!important}
+#root .selection-toolbar{width:fit-content;padding:.4rem .5rem .4rem .9rem;background:var(--glass);border:1px solid var(--edge);border-radius:12px;font-size:.85rem}
+@media (prefers-reduced-transparency:reduce){:root,:root[data-theme='dark']{--glass:var(--card);--glass-data:var(--card);--glass-pop:var(--popover);--glow-a:transparent;--glow-b:transparent}}
+@media (max-width:600px){#root .page button{white-space:nowrap}}

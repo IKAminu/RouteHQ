@@ -55,7 +55,7 @@ function FollowUpScheduler({ leadId, followUp, onSchedule, compact = false }: { 
   const nextWeek = shiftDate(today, ((8 - weekday) % 7) || 7)
   const save = (date: string) => { onSchedule(leadId, date); setOpen(false); setCustomDate('') }
   return <div className="followup-scheduler">
-    <button type="button" className={`followup-scheduler-trigger ${compact ? 'followup-scheduler-trigger-compact' : ''}`} aria-label={compact ? 'Follow-up options' : 'Schedule follow-up'} aria-expanded={open} onClick={() => setOpen(value => !value)}>{compact ? <MoreHorizontal size={17}/> : <><CalendarDays size={14}/><span>{followUp ? shortDate(followUp) : 'Schedule follow-up'}</span><MoreHorizontal size={14}/></>}</button>
+    <button type="button" className={`followup-scheduler-trigger ${compact ? 'followup-scheduler-trigger-compact' : ''}`} aria-label={compact ? 'Follow-up options' : 'Schedule follow-up'} aria-expanded={open} onClick={() => setOpen(value => !value)}>{compact ? <CalendarDays size={16}/> : <><CalendarDays size={14}/><span>{followUp ? shortDate(followUp) : 'Schedule follow-up'}</span><MoreHorizontal size={14}/></>}</button>
     {open && <div className="followup-scheduler-menu" role="menu">
       <button type="button" role="menuitem" onClick={() => save(tomorrow)}>Schedule for Tomorrow</button>
       <button type="button" role="menuitem" onClick={() => save(nextWorkingDay)}>Reschedule to the Next Working Day</button>
@@ -135,7 +135,7 @@ function Module({ title, description, actionLabel, actionType, secondaryAction, 
     try { await deleteRecords(recordType, activeSelectedIds); setSelectedIds((current) => current.filter((id) => !activeSelectedIds.includes(id))) }
     catch (error) { window.alert(error instanceof Error ? error.message : 'The selected records could not be deleted.') }
   }
-  const selectionActions = recordType ? <div className="toolbar selection-toolbar"><span>{activeSelectedIds.length} selected</span><Button variant="secondary" disabled={!activeSelectedIds.length} onClick={() => exportRecords(selectedRecords, `routehq-selected-${recordType}.csv`)}><Download size={15} /> Export selected</Button><Button variant="danger" disabled={!activeSelectedIds.length} onClick={() => void removeSelected()}><Trash2 size={15} /> Delete selected</Button></div> : null
+  const selectionActions = recordType && activeSelectedIds.length ? <div className="toolbar selection-toolbar"><span>{activeSelectedIds.length} selected</span><Button variant="secondary" disabled={!activeSelectedIds.length} onClick={() => exportRecords(selectedRecords, `routehq-selected-${recordType}.csv`)}><Download size={15} /> Export selected</Button><Button variant="danger" disabled={!activeSelectedIds.length} onClick={() => void removeSelected()}><Trash2 size={15} /> Delete selected</Button></div> : null
   return <div className="page"><PageHeader title={title} description={description} action={<div className="page-header-actions">{secondaryAction}{actionLabel ? <Button onClick={() => actionType && setAction(actionType)} disabled={!actionType}><Plus size={17} /> {actionLabel}</Button> : null}</div>} /><Toolbar query={query} setQuery={setQuery} filter={filter} setFilter={setFilter} options={options} onExport={() => recordType ? exportRecords(records, `routehq-${recordType}.csv`) : exportVisibleTable()} selectionActions={selectionActions} /><SelectionContext.Provider value={selection}><div className={`module-workspace ${detailsPanel ? 'module-workspace-open' : ''}`}><div className="module-table-area">{children}<div className="table-footer"><span>{mode === 'demo' ? 'Showing sample records' : 'Showing agency records'}</span><span>{mode === 'demo' ? 'Changes are session-only' : 'Live database records'}</span></div></div>{detailsPanel}</div></SelectionContext.Provider></div>
 }
 
@@ -295,6 +295,63 @@ export function PackagesPage() {
   </Module>
 }
 
+type BookingProductRow = { id: string; product_id: string | null; product_name: string; category: string; supplier: string | null; quantity: number; unit_price_minor: number; line_total_minor: number }
+type CatalogueProduct = { id: string; name: string; category: string; supplier: string | null; price_minor: number; status: string }
+
+function BookingProductsPanel({ bookingId }: { bookingId: string }) {
+  const [items, setItems] = useState<BookingProductRow[]>([])
+  const [catalogue, setCatalogue] = useState<CatalogueProduct[]>([])
+  const [selected, setSelected] = useState('')
+  const [quantity, setQuantity] = useState('1')
+  const [loading, setLoading] = useState(true)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  const load = async () => {
+    if (!supabase) throw new Error('Database connection unavailable.')
+    const [itemResult, productResult] = await Promise.all([
+      supabase.from('booking_products').select('id,product_id,product_name,category,supplier,quantity,unit_price_minor,line_total_minor').eq('booking_id', bookingId).order('created_at'),
+      supabase.from('agency_products').select('id,name,category,supplier,price_minor,status').eq('status','Active').order('name'),
+    ])
+    if (itemResult.error) throw itemResult.error
+    if (productResult.error) throw productResult.error
+    setItems((itemResult.data || []) as BookingProductRow[])
+    setCatalogue((productResult.data || []) as CatalogueProduct[])
+  }
+  useEffect(() => { let active = true; void load().catch(e => { if (active) setError(e instanceof Error ? e.message : 'Could not load booking products.') }).finally(() => { if (active) setLoading(false) }); return () => { active = false } }, [bookingId])
+  const add = async () => {
+    if (!supabase || busy) return
+    const product = catalogue.find(p => p.id === selected)
+    const count = Number(quantity)
+    if (!product || !Number.isInteger(count) || count < 1 || count > 10000) { setError('Choose a product and enter a valid quantity.'); return }
+    setBusy(true); setError('')
+    try {
+      const { data: context, error: contextError } = await supabase.rpc('get_my_agency_context')
+      if (contextError) throw contextError
+      const agency = Array.isArray(context) ? context[0] : context
+      if (!agency?.agency_id) throw new Error('Agency workspace not found.')
+      const { error: addError } = await supabase.from('booking_products').insert({ agency_id: agency.agency_id, booking_id: bookingId, product_id: product.id, product_name: product.name, category: product.category, supplier: product.supplier, quantity: count, unit_price_minor: product.price_minor })
+      if (addError) throw addError
+      await load()
+      setSelected(''); setQuantity('1')
+    } catch (e) { setError(e instanceof Error ? e.message : 'Could not add product.') } finally { setBusy(false) }
+  }
+  const remove = async (item: BookingProductRow) => {
+    if (!supabase || busy) return
+    setBusy(true); setError('')
+    try {
+      const { error: deleteError } = await supabase.from('booking_products').delete().eq('id', item.id)
+      if (deleteError) throw deleteError
+      await load()
+    } catch (e) { setError(e instanceof Error ? e.message : 'Could not remove product.') } finally { setBusy(false) }
+  }
+  return <section className="booking-products">
+    <div className="booking-products-heading"><div><strong>Additional products</strong><span>Attach catalogue items to this booking. Totals update automatically.</span></div><span>{money(items.reduce((sum, item) => sum + item.line_total_minor, 0) / 100)}</span></div>
+    {loading ? <p>Loading products…</p> : items.length ? <div className="booking-products-list">{items.map(item => <div className="booking-product-row" key={item.id}><div><strong>{item.product_name}</strong><span>{item.category} · Qty {item.quantity} · {money(item.unit_price_minor / 100)} each</span></div><b>{money(item.line_total_minor / 100)}</b><button type="button" aria-label={'Remove ' + item.product_name} title="Remove product" disabled={busy} onClick={() => void remove(item)}><Trash2 size={15}/></button></div>)}</div> : <p className="booking-products-empty">No additional products attached.</p>}
+    {catalogue.length ? <div className="booking-products-add"><Select aria-label="Choose catalogue product" value={selected} onChange={e => setSelected(e.target.value)}><option value="">Choose a product…</option>{catalogue.map(p => <option key={p.id} value={p.id}>{p.name} · {money(p.price_minor / 100)}</option>)}</Select><Input aria-label="Product quantity" type="number" min="1" max="10000" step="1" value={quantity} onChange={e => setQuantity(e.target.value)}/><Button disabled={busy || !selected} onClick={() => void add()}><Plus size={15}/> Add</Button></div> : <p className="booking-products-empty">No active products in your catalogue. Add one in Products first.</p>}
+    {error && <p className="booking-products-error" role="alert">{error}</p>}
+  </section>
+}
+
 export function BookingsPage() {
   const navigate = useNavigate()
   const controls = useFilter()
@@ -309,9 +366,10 @@ export function BookingsPage() {
     { title: 'Travel dates', items: [{ label: 'Departure', value: shortDate(selectedBooking.departureDate) }, { label: 'Return', value: shortDate(selectedBooking.returnDate) }, { label: 'Travellers', value: selectedBooking.partySize }] },
     { title: 'Financial summary', items: [{ label: 'Agreed price', value: money(selectedBooking.agreedPrice), emphasis: true }, { label: 'Confirmed payments', value: money(confirmedPaid(selectedBooking.id, payments)) }, { label: 'Outstanding balance', value: money(bookingBalance(selectedBooking, payments)), emphasis: true }] },
     { title: `Travelling party · ${bookingTravellers.length}`, content: <><div className="record-related-list">{bookingTravellers.map((traveller) => <div key={traveller.id}><strong>{traveller.name}</strong><span>{traveller.group || 'Individual'} · {traveller.status}</span><span>{traveller.documentsComplete ? 'Documents complete' : 'Documents need attention'}</span></div>)}</div><Button variant="secondary" onClick={() => setAction('traveller', { bookingId: selectedBooking.id, customerId: selectedBooking.customerId })}><Plus size={14}/> Add traveller</Button></> },
+    { title: 'Additional products', content: <BookingProductsPanel bookingId={selectedBooking.id}/> },
     { title: `Payment history · ${bookingPayments.length}`, content: bookingPayments.length ? <div className="record-related-list">{bookingPayments.map((payment) => <div key={payment.id}><strong>{payment.reference}</strong><span>{shortDate(payment.date)} · {payment.purpose}</span><b>{money(payment.amount)} · {payment.status}</b></div>)}</div> : <p className="record-empty">No payments are linked to this booking.</p> },
   ]} onClose={() => setSelectedBookingId(null)} /> : null}>
-    <TableShell><table><thead><tr><th><SelectAllCheckbox /></th><th>Booking</th><th>Customer</th><th>Departure</th><th>Balance</th><th>Status</th><th>Actions</th></tr></thead><tbody>{rows.map((booking) => <tr key={booking.id}><td><RecordCheckbox id={booking.id} /></td><td><strong>{booking.reference}</strong><span className="cell-sub">{booking.packageName}</span></td><td>{customers.find((item) => item.id === booking.customerId)?.name || 'Customer unavailable'}</td><td>{shortDate(booking.departureDate)}<span className="cell-sub">to {shortDate(booking.returnDate)}</span></td><td><strong>{money(bookingBalance(booking, payments))}</strong></td><td><Badge>{booking.status}</Badge></td><td><RowActions primary={<ViewRecordButton label={`View booking ${booking.reference}`} onClick={() => setSelectedBookingId(booking.id)}/>} actions={[{ label: 'Generate document', icon: FileText, onClick: () => navigate(`/documents?type=booking&id=${encodeURIComponent(booking.id)}`) }, { label: 'Edit', icon: Pencil, onClick: () => { setSelectedBookingId(booking.id); setEditing({ type: 'booking', id: booking.id }); setAction('booking'); setInlineEditOpen(true) } }, { label: 'Delete', icon: Trash2, danger: true, onClick: () => confirmRecordDelete('booking', booking.id, `booking ${booking.reference}`, deleteRecords) }]}/></td></tr>)}</tbody></table>{!rows.length && <EmptyState title="No bookings found" text="Adjust the search or filters, or create a booking."/>}</TableShell>
+    <TableShell><table><thead><tr><th><SelectAllCheckbox /></th><th>Booking</th><th>Customer</th><th>Departure</th><th className="num">Balance</th><th>Status</th><th>Actions</th></tr></thead><tbody>{rows.map((booking) => <tr key={booking.id}><td><RecordCheckbox id={booking.id} /></td><td><strong>{booking.reference}</strong><span className="cell-sub">{booking.packageName}</span></td><td>{customers.find((item) => item.id === booking.customerId)?.name || 'Customer unavailable'}</td><td>{shortDate(booking.departureDate)}<span className="cell-sub">to {shortDate(booking.returnDate)}</span></td><td className="num"><strong>{money(bookingBalance(booking, payments))}</strong></td><td><Badge>{booking.status}</Badge></td><td><RowActions primary={<ViewRecordButton label={`View booking ${booking.reference}`} onClick={() => setSelectedBookingId(booking.id)}/>} actions={[{ label: 'Generate document', icon: FileText, onClick: () => navigate(`/documents?type=booking&id=${encodeURIComponent(booking.id)}`) }, { label: 'Edit', icon: Pencil, onClick: () => { setSelectedBookingId(booking.id); setEditing({ type: 'booking', id: booking.id }); setAction('booking'); setInlineEditOpen(true) } }, { label: 'Delete', icon: Trash2, danger: true, onClick: () => confirmRecordDelete('booking', booking.id, `booking ${booking.reference}`, deleteRecords) }]}/></td></tr>)}</tbody></table>{!rows.length && <EmptyState title="No bookings found" text="Adjust the search or filters, or create a booking."/>}</TableShell>
   </Module>
 }
 

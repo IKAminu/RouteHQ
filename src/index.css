@@ -4605,3 +4605,85 @@
 
 /* Common interactive surfaces inherit the same nested-corner geometry when placed inside rounded cards. */
 .card .button,.card button.radius-nested,.card input.radius-nested,.card select.radius-nested{--outer-radius:var(--card-radius,12px);--nested-padding:var(--card-padding,4px);--nested-border:var(--card-border-width,1px)}
+
+.product-type{display:inline-flex;align-items:center;gap:.5rem}.product-form{display:grid;gap:1rem;padding:1.25rem}.product-form-row{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1rem}.product-form-actions{display:flex;justify-content:flex-end;gap:.65rem}.product-form textarea{width:100%;resize:vertical}@media(max-width:480px){.product-form-row{grid-template-columns:1fr}}
+
+.booking-products{display:grid;gap:.8rem;padding:.9rem;border:1px solid var(--border);border-radius:var(--radius-md)}.booking-products-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:1rem}.booking-products-heading>div{display:grid;gap:.2rem}.booking-products-heading>div span,.booking-product-row>div span{font-size:.78rem;color:var(--muted-foreground)}.booking-products-list{display:grid;gap:.55rem}.booking-product-row{display:flex;align-items:center;gap:.7rem;padding:.65rem 0;border-top:1px solid var(--border)}.booking-product-row>div{display:grid;gap:.2rem;flex:1;min-width:0}.booking-product-row>button{border:0;background:transparent;color:var(--muted-foreground);padding:.4rem;cursor:pointer}.booking-products-add{display:grid;grid-template-columns:minmax(0,1fr) 82px auto;gap:.5rem;align-items:center}.booking-products-empty,.booking-products-error{font-size:.8rem;color:var(--muted-foreground);margin:0}.booking-products-error{color:var(--destructive)}@media(max-width:560px){.booking-products-add{grid-template-columns:minmax(0,1fr) 72px}.booking-products-add button{grid-column:1/-1}}
+
+
+/* RouteHQ UI foundation: shared surfaces and controls.
+   Kept at the end while legacy component rules are migrated. */
+:root {
+  --rh-radius-control: .55rem;
+  --rh-radius-surface: .85rem;
+  --rh-control-height: 2.5rem;
+  --rh-text-body: .875rem;
+  --rh-text-caption: .75rem;
+  --rh-glass-blur: 18px;
+  --rh-glass-surface: color-mix(in srgb, var(--color-surface) 88%, transparent);
+  --rh-floating-shadow: 0 12px 32px rgb(15 23 42 / 12%);
+}
+:root[data-theme='dark'] {
+  --rh-glass-surface: rgb(19 22 29 / 83%);
+  --rh-floating-shadow: 0 14px 36px rgb(0 0 0 / 30%);
+}
+:root[data-theme='dark'] .app-shell {
+  background: radial-gradient(ellipse at 8% 0%, rgb(184 84 32 / 13%), transparent 34%),
+    radial-gradient(ellipse at 90% 18%, rgb(48 94 155 / 15%), transparent 38%), #0b0d12;
+  background-attachment: fixed;
+}
+:root[data-theme='dark'] .sidebar,
+:root[data-theme='dark'] .topbar {
+  background: var(--rh-glass-surface);
+  border-color: rgb(160 177 202 / 15%);
+  backdrop-filter: blur(var(--rh-glass-blur));
+  -webkit-backdrop-filter: blur(var(--rh-glass-blur));
+}
+:root .row-action-menu, :root .followup-scheduler-menu,
+:root .modal, :root .record-details-panel {
+  border-radius: var(--rh-radius-surface);
+  box-shadow: var(--rh-floating-shadow);
+}
+:root[data-theme='dark'] .row-action-menu,
+:root[data-theme='dark'] .followup-scheduler-menu,
+:root[data-theme='dark'] .modal {
+  background: rgb(23 27 35 / 94%);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border-color: #3a424e;
+}
+:root .table-shell { background: var(--color-surface); }
+:root .table-shell td { font-size: var(--rh-text-body); }
+:root .table-shell th { font-size: var(--rh-text-caption); }
+:root .badge { font-size: .75rem; padding: .25rem .55rem; border-radius: 999px; }
+:root .badge-warning {
+  background: #fff5df; border-color: #e8cb8d; color: #80520c;
+}
+:root[data-theme='dark'] .badge-warning {
+  background: #392b16; border-color: #765629; color: #ffd58a;
+}
+:root .button { min-height: var(--rh-control-height); border-radius: var(--rh-radius-control); font-size: var(--rh-text-body); }
+:root .button-primary { background: var(--primary); color: var(--primary-foreground); }
+:root .button-primary:hover:not(:disabled) { background: color-mix(in srgb, var(--primary) 86%, black); }
+:root .button-secondary:hover:not(:disabled), :root .button-ghost:hover:not(:disabled) {
+  background: var(--color-surface-muted); color: var(--color-ink);
+}
+:root .field { min-height: var(--rh-control-height); border-radius: var(--rh-radius-control); }
+:root .field:focus-visible, :root .button:focus-visible,
+:root .row-action-trigger:focus-visible, :root .followup-scheduler-trigger:focus-visible {
+  outline: 2px solid var(--ring); outline-offset: 2px;
+}
+:root .table-search .field { padding-left: 2.4rem; }
+:root .table-search svg { top: 50%; transform: translateY(-50%); pointer-events: none; }
+:root .table-shell input[type='checkbox'] {
+  appearance: auto; accent-color: var(--primary); background: transparent;
+  width: 1rem; height: 1rem; cursor: pointer;
+}
+:root .modal-header h2 { font-size: 1.125rem; }
+:root .modal-header p { font-size: .875rem; }
+:root .row-action-menu button, :root .followup-scheduler-menu > button {
+  font-size: .875rem; min-height: 2.5rem;
+}
+@media (prefers-reduced-motion: reduce) {
+  :root .button, :root .sidebar, :root .topbar { transition: none; }
+}

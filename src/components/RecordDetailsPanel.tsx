@@ -1,5 +1,6 @@
+import { useNavigate } from 'react-router'
 import type { ReactNode } from 'react'
-import { Pencil, X } from 'lucide-react'
+import { Pencil, X, FileText } from 'lucide-react'
 import { QuickActionModal } from '@/components/QuickActionModal'
 import { useAppStore } from '@/hooks/useAppStore'
 import type { QuickActionType } from '@/types'
@@ -17,6 +18,8 @@ export function RecordDetailsPanel({ type, id, title, subtitle, initials, sectio
   children?: ReactNode
   onClose: () => void
 }) {
+  const navigate = useNavigate()
+  const documentType = type === 'customer' || type === 'lead' || type === 'booking' || type === 'package' ? type : type === 'payment' ? 'receipt' : null
   const { setAction, setEditing, inlineEditOpen, setInlineEditOpen } = useAppStore()
   const canEdit = Boolean(type && id)
   const startEdit = () => {
@@ -43,6 +46,7 @@ export function RecordDetailsPanel({ type, id, title, subtitle, initials, sectio
         {section.content}
       </section>)}
       {children}
+      {documentType && id && <button type="button" className="inline-flex items-center gap-2 rounded-lg px-3 py-2 text-sm text-[var(--color-muted)] hover:bg-neutral-500/10" onClick={() => navigate(`/documents?type=${documentType}&id=${encodeURIComponent(id)}`)}><FileText size={15}/> Generate document</button>}
     </div>}</div>
   </aside>
 }

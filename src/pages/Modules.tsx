@@ -1,4 +1,5 @@
 import { ImportRecords } from '@/components/ImportRecords'
+import { createPortal } from 'react-dom'
 import { createContext, useContext, useEffect, useMemo, useState, useRef } from 'react'
 import { useNavigate, useSearchParams } from 'react-router'
 import { CalendarDays, Download, ExternalLink, Eye, FileText, FileUp, Filter, Info, LoaderCircle, Moon, MoreHorizontal, Pencil, Plus, RotateCcw, Search, Sun, Trash2, Upload, UserRoundCheck, X } from 'lucide-react'
@@ -33,19 +34,33 @@ function ViewRecordButton({ label, onClick }: { label: string; onClick: () => vo
 }
 function RowActions({ primary, actions }: { primary: React.ReactNode; actions: RowAction[] }) {
   const [open, setOpen] = useState(false)
+  const [position, setPosition] = useState({top: 0, left: 0})
   const menuRef = useRef<HTMLDivElement>(null)
+  const triggerRef = useRef<HTMLButtonElement>(null)
   useEffect(() => {
     if (!open) return
-    const outside = (event: PointerEvent) => { if (!menuRef.current?.contains(event.target as Node)) setOpen(false) }
+    const place = () => {
+      const rect = triggerRef.current?.getBoundingClientRect()
+      if (!rect) return
+      const width = menuRef.current?.offsetWidth || 210
+      const height = menuRef.current?.offsetHeight || actions.length * 36 + 12
+      const below = rect.bottom + 6
+      const top = below + height <= window.innerHeight - 8 ? below : Math.max(8, rect.top - height - 6)
+      setPosition({top, left: Math.max(8, Math.min(rect.right - width, window.innerWidth - width - 8))})
+    }
+    const outside = (event: PointerEvent) => { if (!menuRef.current?.contains(event.target as Node) && !triggerRef.current?.contains(event.target as Node)) setOpen(false) }
     const close = () => setOpen(false)
-    const escape = (event: KeyboardEvent) => { if (event.key === 'Escape') close() }
+    const scroll = (event: Event) => { if (!menuRef.current?.contains(event.target as Node)) close() }
+    const escape = (event: KeyboardEvent) => { if (event.key === 'Escape') { close(); triggerRef.current?.focus() } }
+    place()
     document.addEventListener('pointerdown', outside)
-    window.addEventListener('scroll', close, true)
+    window.addEventListener('scroll', scroll, true)
+    window.addEventListener('resize', close)
     document.addEventListener('routehq-row-menu', close)
     document.addEventListener('keydown', escape)
-    return () => { document.removeEventListener('pointerdown', outside); window.removeEventListener('scroll', close, true); document.removeEventListener('routehq-row-menu', close); document.removeEventListener('keydown', escape) }
-  }, [open])
-  return <div className="table-actions row-action-group">{primary}{actions.length > 0 && <div ref={menuRef} className="row-action-menu-wrap"><button type="button" className="row-action-trigger" aria-label="More row actions" aria-haspopup="menu" aria-expanded={open} onClick={() => { if (!open) document.dispatchEvent(new Event("routehq-row-menu")); setOpen(!open) }}><MoreHorizontal size={16}/></button>{open && <div className="row-action-menu" role="menu">{actions.map((action) => { const Icon = action.icon || (action.label.startsWith('Convert') ? UserRoundCheck : action.label.startsWith('Edit') ? Pencil : action.label.startsWith('Delete') ? Trash2 : action.label.startsWith('Generate document') ? FileText : action.label.startsWith('Reverse') ? RotateCcw : action.label.startsWith('Export') ? Download : null); return <button key={action.label} type="button" role="menuitem" className={action.danger ? 'row-action-danger' : ''} onClick={() => { setOpen(false); action.onClick() }}>{Icon && <Icon size={15} strokeWidth={1.8} aria-hidden="true"/>}{action.label}</button> })}</div>}</div>}</div>
+    return () => { document.removeEventListener('pointerdown', outside); window.removeEventListener('scroll', scroll, true); window.removeEventListener('resize', close); document.removeEventListener('routehq-row-menu', close); document.removeEventListener('keydown', escape) }
+  }, [open, actions.length])
+  return <div className="table-actions row-action-group">{primary}{actions.length > 0 && <div className="row-action-menu-wrap"><button ref={triggerRef} type="button" className="row-action-trigger" aria-label="More row actions" aria-haspopup="menu" aria-expanded={open} onClick={() => { if (!open) document.dispatchEvent(new Event("routehq-row-menu")); setOpen(!open) }}><MoreHorizontal size={16}/></button>{open && createPortal(<div ref={menuRef} className="row-action-menu" role="menu" style={{position:'fixed', top:position.top, left:position.left, right:'auto', bottom:'auto', zIndex:1000, maxHeight:'calc(100vh - 16px)', overflowY:'auto'}}>{actions.map((action) => { const Icon = action.icon || (action.label.startsWith('Convert') ? UserRoundCheck : action.label.startsWith('Edit') ? Pencil : action.label.startsWith('Delete') ? Trash2 : action.label.startsWith('Generate document') ? FileText : action.label.startsWith('Reverse') ? RotateCcw : action.label.startsWith('Export') ? Download : null); return <button key={action.label} type="button" role="menuitem" className={action.danger ? 'row-action-danger' : ''} onClick={() => { setOpen(false); action.onClick() }}>{Icon && <Icon size={15} strokeWidth={1.8} aria-hidden="true"/>}{action.label}</button> })}</div>, document.body)}</div>}</div>
 }
 function confirmRecordDelete(type: DeletableRecordType, id: string, label: string, remove: (type: DeletableRecordType, ids: string[]) => Promise<void>) {
   if (!window.confirm(`Delete ${label}? This record will be removed from this agency after the undo period.`)) return

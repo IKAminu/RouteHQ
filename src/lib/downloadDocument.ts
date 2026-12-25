@@ -8,9 +8,11 @@ export async function downloadDocument(html:string, filename:string) {
   const doc=frame.contentDocument; if(!doc) throw new Error('Document unavailable');
   await doc.fonts.ready;
   await Promise.all(Array.from(doc.images).map(img=>img.decode().catch(()=>{})));
-  const {default:html2canvas}=await import('html2canvas');
+  const canvasUrl='https://esm.sh/html2canvas@1.4.1';
+  const {default:html2canvas}=await import(/* @vite-ignore */ canvasUrl);
   const canvas=await html2canvas(doc.body,{scale:2,useCORS:true,backgroundColor:'#ffffff',windowWidth:794});
-  const {jsPDF}=await import('jspdf');
+  const pdfUrl='https://esm.sh/jspdf@3.0.3';
+  const {jsPDF}=await import(/* @vite-ignore */ pdfUrl);
   const pdf=new jsPDF({orientation:'portrait',unit:'mm',format:'a4'});
   const pageHeight=297, margin=12, footer=15, width=210-2*margin, usable=pageHeight-margin-footer;
   const scale=canvas.width/width, slice=Math.floor(usable*scale);

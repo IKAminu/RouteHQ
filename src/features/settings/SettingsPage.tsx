@@ -66,7 +66,7 @@ export function SettingsPage() {
         plansResult, subscriptionResult, invitationsResult, currentOverridesResult,
       ] = await Promise.all([
         supabase.from('agencies')
-          .select('id,name,legal_name,registration_number,email,phone,website_url,country_code,timezone,currency_code,logo_path')
+          .select('id,name,legal_name,registration_number,email,phone,website_url,country_code,timezone,currency_code,logo_path,brand_primary,brand_secondary,brand_accent')
           .eq('id', context.agency_id).single(),
         supabase.from('agency_memberships')
           .select('id,user_id,role_id,status,is_owner,joined_at,created_at')
@@ -238,6 +238,9 @@ export function SettingsPage() {
           description: agency.legal_name ?? '',
           registration: agency.registration_number ?? undefined,
           logoUrl,
+          brandPrimary: agency.brand_primary ?? '#F97316',
+          brandSecondary: agency.brand_secondary ?? '#111111',
+          brandAccent: agency.brand_accent ?? '#FED7AA',
         },
         team: {
           members: teamMembers,
@@ -354,6 +357,9 @@ export function SettingsPage() {
       if (!current?.agency_id) return { error: 'Agency workspace not found.' }
       const { error } = await supabase.from('agencies').update({
         name: agency.name.trim(),
+        brand_primary: agency.brandPrimary || '#F97316',
+        brand_secondary: agency.brandSecondary || '#111111',
+        brand_accent: agency.brandAccent || '#FED7AA',
         email: agency.email.trim() || null,
         phone: agency.phone.trim() || null,
         legal_name: agency.description.trim() || null,

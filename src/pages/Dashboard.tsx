@@ -8,6 +8,8 @@ import { bookingBalance, confirmedPaid, daysFromToday, money, shortDate, todayDa
 
 export function Dashboard() {
   const { mode, leads, bookings, customers, payments, travellers } = useAppStore()
+  const [setupAgency,setSetupAgency] = useState('')
+  const [dismissed,setDismissed] = useState(false)
   const [setup,setSetup] = useState<{logo_path?:string; email?:string; phone?:string; brand_primary?:string; brand_secondary?:string; brand_accent?:string}|null>(null)
   useEffect(() => {
     if (mode === 'demo' || !supabase) return
@@ -16,6 +18,7 @@ export function Dashboard() {
       const {data: context} = await supabase!.rpc('get_my_agency_context')
       const agency = Array.isArray(context) ? context[0] : context
       if (!agency?.agency_id) return
+      if (active) { setSetupAgency(agency.agency_id); setDismissed(localStorage.getItem('routehq-onboarding-dismissed:' + agency.agency_id) === '1') }
       const {data} = await supabase!.from('agencies').select('logo_path,email,phone,brand_primary,brand_secondary,brand_accent').eq('id',agency.agency_id).single()
       if (active && data) setSetup(data)
     }
@@ -121,9 +124,10 @@ export function Dashboard() {
     { label: 'Upcoming returns', value: bookings.filter((booking) => !['Completed', 'Cancelled'].includes(booking.status) && daysFromToday(booking.returnDate) >= 0 && daysFromToday(booking.returnDate) <= 10).length, detail: 'Within the next 10 days', icon: PlaneLanding, to: '/travellers' },
   ]
 
+  const visibleMetrics = metrics.filter((_,i) => [activeLeads.length,activeBookings.length,received,outstanding,abroad.length,bookings.filter(b => !['Completed','Cancelled'].includes(b.status) && daysFromToday(b.returnDate)>=0 && daysFromToday(b.returnDate)<=10).length][i] > 0)
   return <div className="page">
     <PageHeader title={`${greeting}, ${greetingName}`} description="Here is what needs attention across your agency today." action={<div className="date-chip"><CalendarDays size={16} /> {shortDate(todayDate())}</div>} />
-    {mode !== 'demo' && (() => {
+    {mode !== 'demo' && !dismissed && (() => {
       const steps = [
         {label:'Complete your personal profile', to:'/settings?tab=personal&section=profile', done:greetingName !== 'there'},
         {label:'Set up agency details', to:'/settings?tab=agency&section=profile', done:!!(setup?.email && setup?.phone)},
@@ -137,13 +141,13 @@ export function Dashboard() {
       ]
       const completed = steps.filter(step => step.done).length
       return <section className="content-section rounded-2xl border border-neutral-200/80 p-5 dark:border-white/[0.08] sm:p-6">
-        <div className="section-title"><div><span className="eyebrow">GETTING STARTED</span><h2>Set up your agency</h2><p>{completed} of {steps.length} steps complete</p></div></div>
+        <div className="section-title"><div><span className="eyebrow">GETTING STARTED</span><h2>Set up your agency</h2><p>{completed} of {steps.length} steps complete</p></div>{visibleMetrics.length >= 2 && setupAgency && <button type="button" className="text-sm underline" onClick={() => { localStorage.setItem("routehq-onboarding-dismissed:" + setupAgency, "1"); setDismissed(true) }}>Dismiss setup checklist</button>}</div>
         <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-neutral-200 dark:bg-neutral-800"><div className="h-full bg-orange-500" style={{width: (completed / steps.length * 100) + '%'}}/></div>
         <div className="mt-5 grid gap-2 sm:grid-cols-2">{steps.map((step,i) => <Link key={step.label} to={step.to} className="onboarding-step"><span className="onboarding-step-number">{step.done ? '✓' : String(i+1).padStart(2,'0')}</span><span><strong>{step.label}</strong><small className="mt-1 block text-xs text-neutral-500">{step.done ? 'Completed' : i >= 7 ? 'Contact the RouteHQ team for setup' : 'Continue setup'}</small></span><ArrowRight size={17}/></Link>)}</div>
       </section>
     })()}
     {mode === 'demo' && <section className="demo-banner"><div><strong>Demo workspace</strong><span>Sample records only. Changes stay in this session and are discarded when you leave.</span></div><Link to="/settings">View workspace settings <ArrowRight size={15} /></Link></section>}
-    <section className="metrics-grid">{metrics.filter((_,i) => [activeLeads.length,activeBookings.length,received,outstanding,abroad.length,bookings.filter(b => !['Completed','Cancelled'].includes(b.status) && daysFromToday(b.returnDate)>=0 && daysFromToday(b.returnDate)<=10).length][i] > 0).map(({ label, value, detail, icon: Icon, to }) => <Link className="metric" to={to} key={label}><div className="metric-head"><span>{label}</span><Icon size={18} /></div><strong>{value}</strong><p>{detail}</p></Link>)}</section>
+    <section className="metrics-grid">{visibleMetrics.map(({ label, value, detail, icon: Icon, to }) => <Link className="metric" to={to} key={label}><div className="metric-head"><span>{label}</span><Icon size={18} /></div><strong>{value}</strong><p>{detail}</p></Link>)}</section>
     {bookings.length > 0 && <section className="revenue-panel">
       <div className="revenue-panel-head">
         <div>

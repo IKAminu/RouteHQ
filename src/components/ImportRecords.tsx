@@ -10,16 +10,16 @@ const fields: Record<Kind, string[]> = {
 const required: Record<Kind,string[]> = {lead:['name','phone','service'],customer:['name','phone'],package:['code','name','category','destination','duration','price']}
 const letters=(i:number)=>{let s='';for(i++;i>0;i=Math.floor((i-1)/26))s=String.fromCharCode(65+(i-1)%26)+s;return s}
 const monthNumbers:Record<string,string>={jan:'01',january:'01',feb:'02',february:'02',mar:'03',march:'03',apr:'04',april:'04',may:'05',jun:'06',june:'06',jul:'07',july:'07',aug:'08',august:'08',sep:'09',sept:'09',september:'09',oct:'10',october:'10',nov:'11',november:'11',dec:'12',december:'12'}
-const parseDateISO=(value:string)=>{
- const raw=value.trim();if(!raw)return ''
+const parseDateISO=(value:string,defaultYear?:string)=>{
+ const raw=value.trim().replace(/\\s*\\([^)]*\\)\\s*$/,'').trim();if(!raw)return ''
  let year='',month='',day=''
- const iso=raw.match(/^(\d{4})-(\d{1,2})-(\d{1,2})$/)
- const dayMonth=raw.match(/^(\d{1,2})\s+([A-Za-z]{3,9})\.?[,]?\s+(\d{4})$/)
- const monthDay=raw.match(/^([A-Za-z]{3,9})\.?\s+(\d{1,2})[,]?\s+(\d{4})$/)
- const numeric=raw.match(/^(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{4})$/)
+ const iso=raw.match(/^(\\d{4})-(\\d{1,2})-(\\d{1,2})$/)
+ const dayMonth=raw.match(/^(\\d{1,2})\\s+([A-Za-z]{3,9})\\.?[,]?(?:\\s+(\\d{4}))?$/)
+ const monthDay=raw.match(/^([A-Za-z]{3,9})\\.?\\s+(\\d{1,2})[,]?(?:\\s+(\\d{4}))?$/)
+ const numeric=raw.match(/^(\\d{1,2})[\\/.-](\\d{1,2})[\\/.-](\\d{4})$/)
  if(iso){year=iso[1];month=iso[2];day=iso[3]}
- else if(dayMonth){year=dayMonth[3];month=monthNumbers[dayMonth[2].toLowerCase()]||'';day=dayMonth[1]}
- else if(monthDay){year=monthDay[3];month=monthNumbers[monthDay[1].toLowerCase()]||'';day=monthDay[2]}
+ else if(dayMonth){year=dayMonth[3]||defaultYear||'';month=monthNumbers[dayMonth[2].toLowerCase()]||'';day=dayMonth[1]}
+ else if(monthDay){year=monthDay[3]||defaultYear||'';month=monthNumbers[monthDay[1].toLowerCase()]||'';day=monthDay[2]}
  else if(numeric){year=numeric[3];month=numeric[2];day=numeric[1]}
  if(!year||!month||!day)return ''
  const date=new Date(Date.UTC(Number(year),Number(month)-1,Number(day)))
@@ -27,11 +27,13 @@ const parseDateISO=(value:string)=>{
  return year+'-'+month.padStart(2,'0')+'-'+day.padStart(2,'0')
 }
 const parsePackageDateRange=(departure:string,returning:string)=>{
- const raw=departure.trim()
+ const raw=departure.trim().replace(/\\s*\\([^)]*\\)\\s*$/,'').trim()
  if(!raw)return {departure:'',returning:parseDateISO(returning)}
- const split=raw.match(/^(.+?)\s+(?:–|—|to)\s+(.+)$/i)
- if(split)return {departure:parseDateISO(split[1]),returning:parseDateISO(returning)||parseDateISO(split[2])}
- return {departure:parseDateISO(raw),returning:parseDateISO(returning)}
+ const split=raw.match(/^(.+?)\\s+(?:–|—|\\bto\\b)\\s+(.+)$/i)
+ if(split){const end=parseDateISO(split[2]);return {departure:parseDateISO(split[1],end?end.slice(0,4):undefined),returning:parseDateISO(returning)||end}}
+ const options=raw.split(/\\s*\\/\\s*/)
+ const last=options.length>1?parseDateISO(options[options.length-1]):''
+ return {departure:parseDateISO(options[0],last?last.slice(0,4):undefined)||parseDateISO(raw),returning:parseDateISO(returning)}
 }
 export function ImportRecords({kind,onClose}:{kind:Kind;onClose:()=>void}) {
  const {addRecord}=useAppStore()
@@ -52,7 +54,7 @@ export function ImportRecords({kind,onClose}:{kind:Kind;onClose:()=>void}) {
  const mapped=rows.slice(1).map(row=>{const record=Object.fromEntries(fields[kind].map(f=>[f,map[f]!==''&&map[f]!==undefined?(row[Number(map[f])]||'').trim():'']));if(kind==='package'){const dates=parsePackageDateRange(record.departureDate,record.returnDate);record.departureDate=dates.departure;record.returnDate=dates.returning}return record})
  const invalid=mapped.map((row,i)=>({i,reason:required[kind].filter(f=>!row[f]).join(', ')})).filter(x=>x.reason)
  const numeric=kind==='package'?mapped.some(r=>!Number.isFinite(Number(r.price))||Number(r.price)<0|| (r.availability!==''&&!Number.isFinite(Number(r.availability)))||(r.estimatedCost!==''&&!Number.isFinite(Number(r.estimatedCost)))):kind==='lead'?mapped.some(r=>r.groupSize!==''&&(!Number.isInteger(Number(r.groupSize))||Number(r.groupSize)<1)):false
- const invalidDates=kind==='package'?mapped.map((r,i)=>({i,value:rows[i+1]?.[Number(map.departureDate)]||'',returnValue:rows[i+1]?.[Number(map.returnDate)]||''})).filter(x=>(String(x.value).trim()&&!r.departureDate)||(String(x.returnValue).trim()&&!r.returnDate)||(r.departureDate&&r.returnDate&&r.returnDate<=r.departureDate)):[]
+ const invalidDates=kind==='package'?mapped.map((r,i)=>({i,value:rows[i+1]?.[Number(map.departureDate)]||'',returnValue:rows[i+1]?.[Number(map.returnDate)]||''})).filter(x=>{const r=mapped[x.i];return (String(x.value).trim()&&!r.departureDate)||(String(x.returnValue).trim()&&!r.returnDate)||(!!r.departureDate&&!!r.returnDate&&r.returnDate<=r.departureDate)}):[]
  const review=()=>{if(required[kind].some(f=>map[f]===''||map[f]===undefined)){setError('Map every required field first.');return}const used=Object.values(map).filter(Boolean);if(new Set(used).size!==used.length){setError('Each source column can only be mapped once.');return}setError('');setStep('review')}
  return <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 p-4" role="dialog" aria-modal="true" aria-label="Import records"><div className="max-h-[90vh] w-full max-w-2xl overflow-auto rounded-2xl bg-[var(--color-surface)] p-6 shadow-xl" style={{background:'var(--color-surface, white)',color:'var(--color-text, inherit)'}}>
  <div className="flex items-center justify-between"><h2 className="text-xl font-semibold">Import {kind} records</h2><button aria-label="Close" onClick={onClose}><X size={18}/></button></div>

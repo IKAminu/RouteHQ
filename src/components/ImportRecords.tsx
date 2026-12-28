@@ -11,12 +11,12 @@ const required: Record<Kind,string[]> = {lead:['name','phone','service'],custome
 const letters=(i:number)=>{let s='';for(i++;i>0;i=Math.floor((i-1)/26))s=String.fromCharCode(65+(i-1)%26)+s;return s}
 const monthNumbers:Record<string,string>={jan:'01',january:'01',feb:'02',february:'02',mar:'03',march:'03',apr:'04',april:'04',may:'05',jun:'06',june:'06',jul:'07',july:'07',aug:'08',august:'08',sep:'09',sept:'09',september:'09',oct:'10',october:'10',nov:'11',november:'11',dec:'12',december:'12'}
 const parseDateISO=(value:string,defaultYear?:string)=>{
- const raw=value.trim().replace(/\\s*\\([^)]*\\)\\s*$/,'').trim();if(!raw)return ''
+ const raw=value.trim().replace(/\s*\([^)]*\)\s*$/,'').trim();if(!raw)return ''
  let year='',month='',day=''
- const iso=raw.match(/^(\\d{4})-(\\d{1,2})-(\\d{1,2})$/)
- const dayMonth=raw.match(/^(\\d{1,2})\\s+([A-Za-z]{3,9})\\.?[,]?(?:\\s+(\\d{4}))?$/)
- const monthDay=raw.match(/^([A-Za-z]{3,9})\\.?\\s+(\\d{1,2})[,]?(?:\\s+(\\d{4}))?$/)
- const numeric=raw.match(/^(\\d{1,2})[\\/.-](\\d{1,2})[\\/.-](\\d{4})$/)
+ const iso=raw.match(/^(\d{4})-(\d{1,2})-(\d{1,2})$/)
+ const dayMonth=raw.match(/^(\d{1,2})\s+([A-Za-z]{3,9})\.?[,]?(?:\s+(\d{4}))?$/)
+ const monthDay=raw.match(/^([A-Za-z]{3,9})\.?\s+(\d{1,2})[,]?(?:\s+(\d{4}))?$/)
+ const numeric=raw.match(/^(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{4})$/)
  if(iso){year=iso[1];month=iso[2];day=iso[3]}
  else if(dayMonth){year=dayMonth[3]||defaultYear||'';month=monthNumbers[dayMonth[2].toLowerCase()]||'';day=dayMonth[1]}
  else if(monthDay){year=monthDay[3]||defaultYear||'';month=monthNumbers[monthDay[1].toLowerCase()]||'';day=monthDay[2]}
@@ -27,11 +27,11 @@ const parseDateISO=(value:string,defaultYear?:string)=>{
  return year+'-'+month.padStart(2,'0')+'-'+day.padStart(2,'0')
 }
 const parsePackageDateRange=(departure:string,returning:string)=>{
- const raw=departure.trim().replace(/\\s*\\([^)]*\\)\\s*$/,'').trim()
+ const raw=departure.trim().replace(/\s*\([^)]*\)\s*$/,'').trim()
  if(!raw)return {departure:'',returning:parseDateISO(returning)}
- const split=raw.match(/^(.+?)\\s+(?:–|—|\\bto\\b)\\s+(.+)$/i)
+ const split=raw.match(/^(.+?)\s+(?:–|—|\bto\b)\s+(.+)$/i)
  if(split){const end=parseDateISO(split[2]);return {departure:parseDateISO(split[1],end?end.slice(0,4):undefined),returning:parseDateISO(returning)||end}}
- const options=raw.split(/\\s*\\/\\s*/)
+ const options=raw.split(/\s*\/\s*/)
  const last=options.length>1?parseDateISO(options[options.length-1]):''
  return {departure:parseDateISO(options[0],last?last.slice(0,4):undefined)||parseDateISO(raw),returning:parseDateISO(returning)}
 }

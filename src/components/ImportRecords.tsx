@@ -14,13 +14,13 @@ const rDateValid=(value:string)=>!!departureDateISO(value)
 const departureDateISO=(value:string)=>{
  const raw=value.trim()
  if(!raw)return ''
- const iso=raw.match(/^(\\d{4})-(\\d{1,2})-(\\d{1,2})/)
+ const iso=raw.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/)
  if(iso)return `${iso[1]}-${iso[2].padStart(2,'0')}-${iso[3].padStart(2,'0')}`
- const dayMonth=raw.match(/^(\\d{1,2})\\s+([A-Za-z]{3,9})\\.?[,]?\\s+(\\d{4})/)
+ const dayMonth=raw.match(/^(\d{1,2})\s+([A-Za-z]{3,9})\.?[,]?\s+(\d{4})/)
  if(dayMonth){const month=monthNumbers[dayMonth[2].toLowerCase()];if(month)return `${dayMonth[3]}-${month}-${dayMonth[1].padStart(2,'0')}`}
- const monthDay=raw.match(/^([A-Za-z]{3,9})\\.?\\s+(\\d{1,2})[,]?\\s+(\\d{4})/)
+ const monthDay=raw.match(/^([A-Za-z]{3,9})\.?\s+(\d{1,2})[,]?\s+(\d{4})/)
  if(monthDay){const month=monthNumbers[monthDay[1].toLowerCase()];if(month)return `${monthDay[3]}-${month}-${monthDay[2].padStart(2,'0')}`}
- const numeric=raw.match(/^(\\d{1,2})[\\/.-](\\d{1,2})[\\/.-](\\d{4})/)
+ const numeric=raw.match(/^(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{4})/)
  if(numeric)return `${numeric[3]}-${numeric[2].padStart(2,'0')}-${numeric[1].padStart(2,'0')}`
  return ''
 }

@@ -9,6 +9,21 @@ const fields: Record<Kind, string[]> = {
 }
 const required: Record<Kind,string[]> = {lead:['name','phone','service'],customer:['name','phone'],package:['code','name','category','destination','duration','price']}
 const letters=(i:number)=>{let s='';for(i++;i>0;i=Math.floor((i-1)/26))s=String.fromCharCode(65+(i-1)%26)+s;return s}
+const monthNumbers:Record<string,string>={jan:'01',january:'01',feb:'02',february:'02',mar:'03',march:'03',apr:'04',april:'04',may:'05',jun:'06',june:'06',jul:'07',july:'07',aug:'08',august:'08',sep:'09',sept:'09',september:'09',oct:'10',october:'10',nov:'11',november:'11',dec:'12',december:'12'}
+const rDateValid=(value:string)=>!!departureDateISO(value)
+const departureDateISO=(value:string)=>{
+ const raw=value.trim()
+ if(!raw)return ''
+ const iso=raw.match(/^(\\d{4})-(\\d{1,2})-(\\d{1,2})/)
+ if(iso)return `${iso[1]}-${iso[2].padStart(2,'0')}-${iso[3].padStart(2,'0')}`
+ const dayMonth=raw.match(/^(\\d{1,2})\\s+([A-Za-z]{3,9})\\.?[,]?\\s+(\\d{4})/)
+ if(dayMonth){const month=monthNumbers[dayMonth[2].toLowerCase()];if(month)return `${dayMonth[3]}-${month}-${dayMonth[1].padStart(2,'0')}`}
+ const monthDay=raw.match(/^([A-Za-z]{3,9})\\.?\\s+(\\d{1,2})[,]?\\s+(\\d{4})/)
+ if(monthDay){const month=monthNumbers[monthDay[1].toLowerCase()];if(month)return `${monthDay[3]}-${month}-${monthDay[2].padStart(2,'0')}`}
+ const numeric=raw.match(/^(\\d{1,2})[\\/.-](\\d{1,2})[\\/.-](\\d{4})/)
+ if(numeric)return `${numeric[3]}-${numeric[2].padStart(2,'0')}-${numeric[1].padStart(2,'0')}`
+ return ''
+}
 export function ImportRecords({kind,onClose}:{kind:Kind;onClose:()=>void}) {
  const {addRecord}=useAppStore()
  const [rows,setRows]=useState<string[][]>([]),[map,setMap]=useState<Record<string,string>>({}),[error,setError]=useState(''),[busy,setBusy]=useState(false),[name,setName]=useState(''),[step,setStep]=useState<'file'|'map'|'review'>('file')
@@ -25,20 +40,21 @@ export function ImportRecords({kind,onClose}:{kind:Kind;onClose:()=>void}) {
    setRows(clean);setMap(mapping);setName(file.name);setStep('map')
   }catch(e){setError(e instanceof Error?e.message:'Could not read spreadsheet.')}finally{setBusy(false)}
  }
- const mapped=rows.slice(1).map(row=>Object.fromEntries(fields[kind].map(f=>[f,map[f]!==''&&map[f]!==undefined?(row[Number(map[f])]||'').trim():''])))
+ const mapped=rows.slice(1).map(row=>{const record=Object.fromEntries(fields[kind].map(f=>[f,map[f]!==''&&map[f]!==undefined?(row[Number(map[f])]||'').trim():'']));if(kind==='package')record.departureDate=departureDateISO(record.departureDate);return record})
  const invalid=mapped.map((row,i)=>({i,reason:required[kind].filter(f=>!row[f]).join(', ')})).filter(x=>x.reason)
  const numeric=kind==='package'?mapped.some(r=>!Number.isFinite(Number(r.price))||Number(r.price)<0|| (r.availability!==''&&!Number.isFinite(Number(r.availability)))||(r.estimatedCost!==''&&!Number.isFinite(Number(r.estimatedCost)))):kind==='lead'?mapped.some(r=>r.groupSize!==''&&(!Number.isInteger(Number(r.groupSize))||Number(r.groupSize)<1)):false
+ const invalidDates=kind==='package'?mapped.map((r,i)=>({i,value:rows[i+1]?.[Number(map.departureDate)]||''})).filter(x=>String(x.value).trim()&&!rDateValid(String(x.value))):[]
  const review=()=>{if(required[kind].some(f=>map[f]===''||map[f]===undefined)){setError('Map every required field first.');return}const used=Object.values(map).filter(Boolean);if(new Set(used).size!==used.length){setError('Each source column can only be mapped once.');return}setError('');setStep('review')}
  return <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 p-4" role="dialog" aria-modal="true" aria-label="Import records"><div className="max-h-[90vh] w-full max-w-2xl overflow-auto rounded-2xl bg-[var(--color-surface)] p-6 shadow-xl" style={{background:'var(--color-surface, white)',color:'var(--color-text, inherit)'}}>
  <div className="flex items-center justify-between"><h2 className="text-xl font-semibold">Import {kind} records</h2><button aria-label="Close" onClick={onClose}><X size={18}/></button></div>
  {step==='file'?<label className="mt-5 flex cursor-pointer flex-col items-center gap-3 rounded-xl border border-dashed p-10" onDragOver={e=>e.preventDefault()} onDrop={e=>{e.preventDefault();void load(e.dataTransfer.files[0])}}><Upload/><span>{busy?'Reading file…':'Drop a CSV or Excel file, or browse'}</span><input type="file" accept=".csv,.xlsx,.xls" hidden onChange={e=>void load(e.target.files?.[0])}/></label>:<>
  <p className="my-3 text-sm">{name} · {rows.length-1} rows · first sheet</p>
- {step==='map'?<><p className="mb-3 text-sm">Match each RouteHQ field to a column. The first row is treated as headers.</p><div className="space-y-2">{fields[kind].map(f=><label key={f} className="flex items-center justify-between gap-3"><span>{f}{required[kind].includes(f)?' *':''}</span><select className="max-w-[65%] rounded-lg border p-2" value={map[f]??''} onChange={e=>setMap(m=>({...m,[f]:e.target.value}))}><option value="">Skip column</option>{rows[0]?.map((h,i)=><option key={i} value={String(i)}>{letters(i)} · {h||'Unnamed'}</option>)}</select></label>)}</div><button className="mt-4 rounded-lg bg-orange-600 px-4 py-2 text-white" onClick={review}>Review rows</button></>:<>
+ {step==='map'?<><p className="mb-3 text-sm">Match each RouteHQ field to a column. The first row is treated as headers.</p><div className="space-y-2">{fields[kind].map(f=><label key={f} className="flex items-center justify-between gap-3"><span>{f}{required[kind].includes(f)?' *':''}{kind==='package'&&f==='departureDate'?' (first date of range)':''}</span><select className="max-w-[65%] rounded-lg border p-2" value={map[f]??''} onChange={e=>setMap(m=>({...m,[f]:e.target.value}))}><option value="">Skip column</option>{rows[0]?.map((h,i)=><option key={i} value={String(i)}>{letters(i)} · {h||'Unnamed'}</option>)}</select></label>)}</div><button className="mt-4 rounded-lg bg-orange-600 px-4 py-2 text-white" onClick={review}>Review rows</button></>:<>
  <p className="my-3 text-sm">Review before saving. {invalid.length ? invalid.length+' rows have missing required values.': 'All required values are present.'}</p>
  {numeric&&<p>Invalid numeric values. Correct the spreadsheet and re-upload.</p>}
  <div className="max-h-64 overflow-auto"><table><thead><tr><th>Row</th>{fields[kind].filter(f=>map[f]!==''&&map[f]!==undefined).map(f=><th key={f}>{f}</th>)}</tr></thead><tbody>{mapped.slice(0,100).map((r,i)=><tr key={i}><td>{i+2}</td>{fields[kind].filter(f=>map[f]!==''&&map[f]!==undefined).map(f=><td key={f}>{r[f]}</td>)}</tr>)}</tbody></table></div>
- {invalid.slice(0,10).map(x=><p key={x.i} className="text-red-600">Row {x.i+2}: missing {x.reason}</p>)}
- <div className="mt-4 flex gap-3"><button onClick={()=>setStep('map')}>Back</button><button disabled={!!invalid.length||numeric||busy} className="rounded-lg bg-orange-600 px-4 py-2 text-white disabled:opacity-40" onClick={()=>{mapped.forEach(row=>addRecord(kind,row));onClose()}}>Import {mapped.length} records</button></div>
+ {invalid.slice(0,10).map(x=><p key={x.i} className="text-red-600">Row {x.i+2}: missing {x.reason}</p>)}{invalidDates.slice(0,10).map(x=><p key={x.i} className="text-red-600">Row {x.i+2}: “{x.value}” is not a recognised departure date. Use YYYY-MM-DD or a date such as 13 Feb 2027. For a date range, the first date will be used.</p>)}
+ <div className="mt-4 flex gap-3"><button onClick={()=>setStep('map')}>Back</button><button disabled={!!invalid.length||numeric||!!invalidDates.length||busy} className="rounded-lg bg-orange-600 px-4 py-2 text-white disabled:opacity-40" onClick={()=>{mapped.forEach(row=>addRecord(kind,row));onClose()}}>Import {mapped.length} records</button></div>
  </>}
  <button className="mt-3 text-sm underline" onClick={()=>{setStep('file');setError('')}}>Choose another file</button></>}
  {error&&<p role="alert" className="mt-3 text-red-600">{error}</p>}</div></div>

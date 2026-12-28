@@ -110,7 +110,7 @@ function SelectAllCheckbox() {
   return <input aria-label="Select all matching records" type="checkbox" checked={selection.ids.every((id) => selection.selected.includes(id))} ref={(element) => { if (element) element.indeterminate = selection.selected.length > 0 && !selection.ids.every((id) => selection.selected.includes(id)) }} onChange={selection.toggleAll} />
 }
 
-function exportRecords(records: SelectableRecord[], filename: string) {
+function exportRecords<T extends SelectableRecord>(records: T[], filename: string) {
   if (!records.length) return
   const columns = Array.from(new Set(records.flatMap((record) => Object.keys(record as Record<string, unknown>).filter((key) => key !== 'id'))))
   const quote = (value: unknown) => {
@@ -303,6 +303,7 @@ export function CustomersPage() {
   </Module>
 }
 export function PackagesPage() {
+  const navigate = useNavigate()
   const controls = useFilter()
   const { packages, setAction, setEditing, setInlineEditOpen, deleteRecords } = useAppStore()
   const [selectedPackageId, setSelectedPackageId] = useState<string | null>(null)

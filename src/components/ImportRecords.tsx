@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react'
 import { Upload, X } from 'lucide-react'
 import { useAppStore } from '@/hooks/useAppStore'
+import { supabase } from '@/lib/supabase'
 
 type Kind = 'lead' | 'customer' | 'package' | 'product' | 'booking' | 'payment' | 'supplier-cost' | 'supplier-payment'
 type Field = { key:string; label:string; required?:boolean }

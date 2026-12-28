@@ -303,6 +303,7 @@ export function CustomersPage() {
   </Module>
 }
 export function PackagesPage() {
+  const navigate = useNavigate()
   const controls = useFilter()
   const { packages, setAction, setEditing, setInlineEditOpen, deleteRecords } = useAppStore()
   const [selectedPackageId, setSelectedPackageId] = useState<string | null>(null)

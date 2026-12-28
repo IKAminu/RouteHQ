@@ -30,6 +30,12 @@ export function ImportRecords({kind,onClose}:{kind:Kind;onClose:()=>void}) {
   const numKeys=kind==='booking'?['agreedPrice','partySize']:kind==='payment'||kind==='supplier-cost'||kind==='supplier-payment'?['amount']:kind==='package'?['price','estimatedCost','availability']:kind==='lead'?['groupSize']:[]
   numKeys.forEach(k=>{if(v[k]!==''&&(!Number.isFinite(Number(v[k]))||Number(v[k])<0||(k==='partySize'||k==='groupSize')&&!Number.isInteger(Number(v[k]))||['agreedPrice','amount','price'].includes(k)&&Number(v[k])<=0))out.issues.push('Invalid number: '+k)})
   dateKeys.filter(k=>fields.some(f=>f.key===k)).forEach(k=>{if(v[k]){const parsed=date(v[k]);if(!parsed)out.issues.push('Invalid date: '+k);else v[k]=parsed}})
+  const enums:Record<string,string[]>={status:kind==='booking'?['Enquiry','Pending Confirmation','Confirmed','In Preparation','Ready for Travel','Travelling','Completed','Cancelled']:kind==='payment'?['Pending','Confirmed','Reversed','Failed']:kind==='package'?['Draft','Active','Fully Booked','Unavailable','Archived']:kind==='lead'?['New','Contacted','Follow-up Required','Interested','Nurture','Converted','Not Interested','Lost']:[]}
+  if(v.status){const match=enums.find(x=>norm(x)===norm(v.status));if(enums.length&&!match)out.issues.push('Unknown status: '+v.status);else if(match)v.status=match}
+  if(v.method){const match=['Bank Transfer','Cash','POS','Other'].find(x=>norm(x)===norm(v.method)||norm(x).replace(/ /g,'_')===norm(v.method));if(!match)out.issues.push('Unknown payment method: '+v.method);else v.method=match}
+  if(kind==='booking'&&!v.status)v.status='Pending Confirmation'
+  if(kind==='payment'&&!v.status)v.status='Confirmed'
+  if((kind==='payment'||kind==='supplier-payment')&&!v.method)v.method='Other'
   if(kind==='booking'||kind==='payment'){
    const customer=resolve(customers,v.customer);if(!customer)out.issues.push('Customer not found: '+v.customer);else v.customerId=customer.id
    if(kind==='booking'){if(v.returnDate&&v.departureDate&&v.returnDate<=v.departureDate)out.issues.push('Return date must be after departure');const p=resolve(packages,v.package);if(v.package&&!p)out.issues.push('Package not found: '+v.package);if(p)v.packageId=p.id;if(v.returnDate&&v.departureDate&&v.returnDate<=v.departureDate)out.issues.push('Return date must be after departure')}

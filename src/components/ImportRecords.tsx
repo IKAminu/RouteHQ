@@ -15,7 +15,23 @@ const schemas:Record<Kind,Field[]> = {
 }
 const defaults:Record<string,string>={status:'Confirmed',method:'Other'}
 const dateKeys=['date','bookingDate','departureDate','returnDate','dueDate','followUp','preferredDepartureDate']
-const date=(v:string)=>{const s=v.trim();if(!s)return '';const d=new Date(s);if(!Number.isNaN(d.getTime()))return d.toISOString().slice(0,10);const m=s.match(/^(\d{1,2})\s+([A-Za-z]+)\s+(\d{4})$/);if(m){const months=['jan','feb','mar','apr','may','jun','jul','aug','sep','oct','nov','dec'];const n=months.indexOf(m[2].slice(0,3).toLowerCase());if(n>=0)return date(m[3]+'-'+String(n+1).padStart(2,'0')+'-'+m[1].padStart(2,'0'))}return ''}
+const date=(v:string)=>{
+ const s=v.trim();if(!s)return ''
+ let year='',month='',day=''
+ const iso=s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})(?:T.*)?$/)
+ const numeric=s.match(/^(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{4})$/)
+ const dayMonth=s.match(/^(\d{1,2})\s+([A-Za-z]{3,9})\.?[,]?\s+(\d{4})$/)
+ const monthDay=s.match(/^([A-Za-z]{3,9})\.?\s+(\d{1,2})[,]?\s+(\d{4})$/)
+ const months=['jan','feb','mar','apr','may','jun','jul','aug','sep','oct','nov','dec']
+ if(iso){year=iso[1];month=iso[2];day=iso[3]}
+ else if(numeric){day=numeric[1];month=numeric[2];year=numeric[3]}
+ else if(dayMonth){day=dayMonth[1];month=String(months.indexOf(dayMonth[2].slice(0,3).toLowerCase())+1);year=dayMonth[3]}
+ else if(monthDay){month=String(months.indexOf(monthDay[1].slice(0,3).toLowerCase())+1);day=monthDay[2];year=monthDay[3]}
+ if(!year||!month||!day||Number(month)<1||Number(month)>12)return ''
+ const parsed=new Date(Date.UTC(Number(year),Number(month)-1,Number(day)))
+ if(parsed.getUTCFullYear()!==Number(year)||parsed.getUTCMonth()+1!==Number(month)||parsed.getUTCDate()!==Number(day))return ''
+ return year+'-'+month.padStart(2,'0')+'-'+day.padStart(2,'0')
+}
 const norm=(v:string)=>v.trim().toLowerCase()
 const letters=(i:number)=>{let s='';for(i++;i>0;i=Math.floor((i-1)/26))s=String.fromCharCode(65+(i-1)%26)+s;return s}
 export function ImportRecords({kind,onClose}:{kind:Kind;onClose:()=>void}) {

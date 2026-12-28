@@ -74,7 +74,7 @@ function packageFromRow(r: Row): TravelPackage {
   const statuses: Record<string, TravelPackage['status']> = { draft:'Draft', published:'Active', full:'Fully Booked', completed:'Archived', archived:'Archived' }
   return { id:r.id, code:r.package_ref || '', name:r.name, category:r.package_type || 'Other Tours',
     destination:m.destination || r.description || '', departureLocation:r.departure_location || undefined,
-    departureDate:dateOnly(r.departure_date) || undefined, sourceAgent:r.supplier_name || undefined,
+    departureDate:dateOnly(r.departure_date) || undefined, returnDate:dateOnly(r.return_date) || undefined, sourceAgent:r.supplier_name || undefined,
     notes:r.notes || undefined, duration:r.duration_days ? `${r.duration_days} days` : (m.duration || ''),
     price:money(r.price_minor), estimatedCost:m.estimatedCostMinor == null ? null : money(m.estimatedCostMinor),
     currency:'NGN', availability:r.capacity == null ? null : Number(r.capacity), status:statuses[key(r.status)] || 'Draft' }
@@ -190,7 +190,7 @@ async function saveStore(data: StoreData, previous?: StoreData) {
     const days = Number.parseInt(r.duration, 10)
     const status = ({ Draft:'draft', Active:'published', 'Fully Booked':'full', Unavailable:'archived', Archived:'archived' } as Record<string,string>)[r.status] || 'draft'
     return { ...base, id:r.id, package_ref:r.code || null, name:r.name, package_type:r.category, description:r.destination,
-      departure_location:r.departureLocation || null, departure_date:r.departureDate || null,
+      departure_location:r.departureLocation || null, departure_date:r.departureDate || null, return_date:r.returnDate || null,
       duration_days:Number.isFinite(days) ? days : null, capacity:r.availability, price_minor:minor(r.price), currency_code:r.currency,
       status, supplier_name:r.sourceAgent || null, notes:r.notes || null,
       metadata:{ destination:r.destination, duration:r.duration, estimatedCostMinor:r.estimatedCost == null ? null : minor(r.estimatedCost) } }

@@ -215,6 +215,13 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
         historical:values.historical === 'true',
       }))
       setBookings(items => [...imported, ...items])
+      const importedTravellers: Traveller[] = records.flatMap((values,index) => {
+        const names=(values.travellerNames||'').split(/[;|\\n]+/).map(value=>value.trim()).filter(Boolean)
+        const nationalities=(values.travellerNationalities||'').split(/[;|\\n]+/).map(value=>value.trim())
+        const expiries=(values.travellerPassportExpiry||'').split(/[;|\\n]+/).map(value=>value.trim())
+        return names.map((name,travellerIndex)=>({id:id(),name,customerId:imported[index].customerId,bookingId:imported[index].id,nationality:nationalities[travellerIndex]||'Not specified',status:'Not Started' as Traveller['status'],group:undefined,documentsComplete:false,passportExpiry:expiries[travellerIndex]||undefined}))
+      })
+      if(importedTravellers.length)setTravellers(items=>[...importedTravellers,...items])
       const reservations = new Map<string, number>()
       imported.filter(booking => booking.packageId && bookingReservesPlaces(booking.status)).forEach(booking => reservations.set(booking.packageId!, (reservations.get(booking.packageId!) || 0) + booking.partySize))
       if (reservations.size) setPackages(items => items.map(item => {

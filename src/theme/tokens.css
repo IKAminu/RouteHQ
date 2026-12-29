@@ -50,7 +50,7 @@
   --primary: #B4530F;
   --primary-hover: #9A4509;
   --on-primary: #FFFFFF;
-  --primary-soft: #FFF3E8;
+  --primary-soft: #FFF3E8;\n  --package-umrah-start: #0F3D3E;\n  --package-umrah-end: #1D6B5E;\n  --package-hajj-start: #2B2118;\n  --package-hajj-end: #8A6A2F;\n  --package-tours-start: #16314F;\n  --package-tours-end: #2F6C9F;\n  --package-general-start: #2A2F38;\n  --package-general-end: #B4530F;
 
   --success-text: #1F6B45;
   --success-fill: #EDF7F0;
@@ -109,7 +109,7 @@
   --primary: #F07824;
   --primary-hover: #FF8A3A;
   --on-primary: #17110C;
-  --primary-soft: #33251B;
+  --primary-soft: #33251B;\n  --package-umrah-start: #0F3D3E;\n  --package-umrah-end: #1D6B5E;\n  --package-hajj-start: #2B2118;\n  --package-hajj-end: #8A6A2F;\n  --package-tours-start: #16314F;\n  --package-tours-end: #2F6C9F;\n  --package-general-start: #2A2F38;\n  --package-general-end: #B4530F;
 
   --success-text: #7FD9A8;
   --success-fill: #14251D;

@@ -4930,3 +4930,56 @@
   border-color: var(--border);
   background: var(--surface-glass);
 }
+
+
+/* Traveller actions and booking cross-links. */
+.booking-name-link {
+  display: inline-flex;
+  max-width: 100%;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  border: 0;
+  background: transparent;
+  padding: 0;
+  color: var(--text);
+  text-align: left;
+  cursor: pointer;
+}
+.booking-name-link strong { color: var(--text); font-size: 14px; font-weight: 650; }
+.booking-name-link .cell-sub { color: var(--text-muted); font-size: 12px; }
+.booking-name-link:hover strong,
+.booking-name-link:focus-visible strong { color: var(--primary); text-decoration: underline; text-underline-offset: 3px; }
+.traveller-attention-action {
+  display: inline-flex;
+  min-height: 40px;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 2px;
+  border: 0;
+  border-radius: 8px;
+  background: var(--warning-fill);
+  padding: 5px 10px;
+  color: var(--warning-text);
+  font-size: 13px;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+}
+.traveller-attention-action span { color: var(--text-muted); font-size: 12px; font-weight: 500; }
+.traveller-attention-action:hover { border-color: var(--warning-border); background: var(--primary-soft); color: var(--primary); }
+.traveller-document-review {
+  display: grid;
+  justify-items: start;
+  gap: 10px;
+  margin-top: 12px;
+  border-top: 1px solid var(--border);
+  padding-top: 12px;
+}
+.traveller-document-review p { max-width: 36rem; margin: 0; color: var(--text-muted); font-size: 13px; line-height: 1.5; }
+.booking-name-link:focus-visible,
+.traveller-attention-action:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}

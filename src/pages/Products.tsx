@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
-import { Boxes, FileCheck2, Hotel, Plane, Plus, Search, Truck, Pencil, Trash2, LockKeyhole } from 'lucide-react'
+import { Boxes, FileCheck2, Hotel, Plane, Plus, Search, Truck, Pencil, Trash2, LockKeyhole, Upload } from 'lucide-react'
 import { Button, EmptyState, Field, Input, Modal, PageHeader, Select, TableShell } from '@/components/ui'
+import { ImportRecords } from '@/components/ImportRecords'
 import { supabase } from '@/lib/supabase'
 import { money } from '@/lib/business'
 
@@ -86,8 +87,10 @@ export function ProductsPage() {
     } catch (e) { setFormError(errorMessage(e)) } finally { setBusy(false) }
   }
   const visible = products.filter(p => (!filter || p.category === filter) && [p.name, p.category, p.supplier || ''].join(' ').toLowerCase().includes(search.trim().toLowerCase()))
+  const [importOpen,setImportOpen]=useState(false)
+  const openImport=()=>setImportOpen(true)
   return <div className="page">
-    <PageHeader title="Products" description="Manage your agency's standalone travel services and selling prices." action={allowed && <Button onClick={() => open()}><Plus size={17}/> Add product</Button>}/>
+    <PageHeader title="Products" description="Manage your agency's standalone travel services and selling prices." action={allowed && <div className="page-header-actions"><Button variant="secondary" onClick={openImport}><Upload size={16}/> Import</Button><Button onClick={() => open()}><Plus size={17}/> Add product</Button></div>}/>
     {loading ? <p role="status">Loading products…</p> : error ? <div role="alert"><p>{error}</p><Button variant="secondary" onClick={() => { setError(''); setLoading(true); void load().catch(e => setError(errorMessage(e))).finally(() => setLoading(false)) }}>Retry</Button></div> : !allowed ? <div className="empty"><LockKeyhole size={22}/><strong>Available on Growth and Pro</strong><p>Upgrade your agency plan to manage standalone products.</p></div> : <>
       <div className="toolbar"><div className="table-search"><Search size={17}/><Input aria-label="Search products" placeholder="Search products…" value={search} onChange={e => setSearch(e.target.value)}/></div><Select aria-label="Filter by product type" value={filter} onChange={e => setFilter(e.target.value)}><option value="">All product types</option>{categories.map(c => <option key={c.value}>{c.value}</option>)}</Select></div>
       {!visible.length ? <EmptyState title={products.length ? 'No matching products' : 'No products yet'} text={products.length ? 'Try a different search or product type.' : 'Add a visa, ticket, hotel, transport or custom service to your catalogue.'}/> : <TableShell><table><thead><tr><th>Product</th><th>Type</th><th>Supplier</th><th>Cost</th><th>Selling price</th><th>Status</th><th>Actions</th></tr></thead><tbody>{visible.map(p => { const Icon = categories.find(c => c.value === p.category)?.icon || Boxes; return <tr key={p.id}><td><strong>{p.name}</strong></td><td><span className="product-type"><Icon size={16}/>{p.category}</span></td><td>{p.supplier || 'Not specified'}</td><td>{money(p.cost_minor / 100)}</td><td>{money(p.price_minor / 100)}</td><td>{p.status}</td><td><div className="table-actions"><button className="row-action-trigger" aria-label={'Edit ' + p.name} onClick={() => open(p)}><Pencil size={16}/></button><button className="row-action-trigger" aria-label={'Delete ' + p.name} onClick={() => { setFormError(''); setDeleting(p) }}><Trash2 size={16}/></button></div></td></tr> })}</tbody></table></TableShell>}
@@ -104,5 +107,6 @@ export function ProductsPage() {
       </form>
     </Modal>}
     {deleting && <Modal title="Delete product" description={'Delete ' + deleting.name + ' from the catalogue?'} onClose={() => { if (!busy) setDeleting(null) }}><div className="product-form">{formError && <p role="alert">{formError}</p>}<div className="product-form-actions"><Button variant="secondary" disabled={busy} onClick={() => setDeleting(null)}>Cancel</Button><Button variant="danger" disabled={busy} onClick={() => void remove()}>{busy ? 'Deleting…' : 'Delete product'}</Button></div></div></Modal>}
+    {importOpen && <ImportRecords kind="product" onClose={()=>{setImportOpen(false);setLoading(true);void load().catch(e=>setError(errorMessage(e))).finally(()=>setLoading(false))}}/>}
   </div>
 }

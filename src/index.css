@@ -4983,3 +4983,7 @@
   outline: 2px solid var(--primary);
   outline-offset: 2px;
 }
+
+.traveller-attention-inline { display:inline-flex; align-items:center; min-height:36px; border:0; border-radius:8px; background:var(--warning-fill); padding:5px 9px; color:var(--warning-text); font:inherit; font-size:12px; font-weight:600; text-align:left; cursor:pointer; }
+.traveller-attention-inline:hover { background:var(--primary-soft); color:var(--primary); }
+.traveller-attention-inline:focus-visible { outline:2px solid var(--primary); outline-offset:2px; }

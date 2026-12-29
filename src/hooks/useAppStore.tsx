@@ -36,6 +36,7 @@ type AppStore = {
   undoAvailable: boolean
   undoDelete: () => void
   addRecord: (type: QuickActionType, values: Record<string, string>) => void
+  importRecords: (type: 'booking' | 'payment' | 'supplier-cost' | 'supplier-payment', records: Record<string, string>[]) => void
   editing: { type: QuickActionType; id: string } | null
   setEditing: (value: { type: QuickActionType; id: string } | null) => void
   updateRecord: (type: QuickActionType, recordId: string, values: Record<string, string>) => void
@@ -202,6 +203,71 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
   const [editing, setEditing] = useState<{ type: QuickActionType; id: string } | null>(null)
   const [conversionLeadId, setConversionLeadId] = useState<string | null>(null)
 
+  const importRecords: AppStore['importRecords'] = (type, records) => {
+    if (!records.length) return
+    if (type === 'booking') {
+      const imported: Booking[] = records.map(values => ({
+        id:id(), reference:values.reference || reference('BKG'), customerId:values.customerId,
+        packageId:values.packageId || undefined, packageName:values.packageName,
+        agreedPrice:Number(values.agreedPrice), partySize:Number(values.partySize || 1), currency:'NGN',
+        bookingDate:values.bookingDate || today(), departureDate:values.departureDate, returnDate:values.returnDate,
+        status:(values.status || 'Pending Confirmation') as Booking['status'], supplier:values.supplier || undefined,
+        historical:values.historical === 'true',
+      }))
+      setBookings(items => [...imported, ...items])
+      const importedTravellers: Traveller[] = records.flatMap((values,index) => {
+        const names=(values.travellerNames||'').split(/[;,|]+/).map(value=>value.trim()).filter(Boolean)
+        const nationalities=(values.travellerNationalities||'').split(/[;,|]+/).map(value=>value.trim())
+        const expiries=(values.travellerPassportExpiry||'').split(/[;,|]+/).map(value=>value.trim())
+        return names.map((name,travellerIndex)=>({id:id(),name,customerId:imported[index].customerId,bookingId:imported[index].id,nationality:nationalities[travellerIndex]||'Not specified',status:'Not Started' as Traveller['status'],group:undefined,documentsComplete:false,passportExpiry:expiries[travellerIndex]||undefined}))
+      })
+      if(importedTravellers.length)setTravellers(items=>[...importedTravellers,...items])
+      const reservations = new Map<string, number>()
+      imported.filter(booking => booking.packageId && bookingReservesPlaces(booking.status)).forEach(booking => reservations.set(booking.packageId!, (reservations.get(booking.packageId!) || 0) + booking.partySize))
+      if (reservations.size) setPackages(items => items.map(item => {
+        const reserved = reservations.get(item.id)
+        if (!reserved || item.availability == null) return item
+        const availability = Math.max(0, item.availability - reserved)
+        return { ...item, availability, status:packageAvailabilityStatus(item.status, availability) }
+      }))
+    }
+    if (type === 'payment') {
+      const imported: Payment[] = records.map(values => ({
+        id:id(), reference:values.reference || reference('PAY'), bookingId:values.bookingId || undefined,
+        customerId:values.customerId, packageId:values.packageId || undefined, purpose:values.purpose || 'Imported customer payment',
+        amount:Number(values.amount), date:values.date, method:(values.method || 'Other') as Payment['method'],
+        status:(values.status || 'Confirmed') as Payment['status'], transactionReference:values.transactionReference || undefined,
+        historical:values.historical === 'true',
+      }))
+      setPayments(items => [...imported, ...items])
+    }
+    if (type === 'supplier-cost') {
+      const imported: SupplierCost[] = records.map(values => {
+        const amount = Number(values.amount)
+        const dueDate = values.dueDate
+        return { id:id(), bookingId:values.bookingId || '', supplier:values.supplier, category:values.category,
+          amount, dueDate, paid:0, status:dueDate < today() ? 'Overdue' : 'Unpaid' }
+      })
+      setSupplierCosts(items => [...imported, ...items])
+    }
+    if (type === 'supplier-payment') {
+      const imported: SupplierPayment[] = records.map(values => ({
+        id:id(), supplierCostId:values.supplierCostId, amount:Number(values.amount), date:values.date,
+        method:(values.method || 'Other') as SupplierPayment['method'], reference:values.reference || undefined, status:'Confirmed',
+      }))
+      setSupplierPayments(items => [...imported, ...items])
+      const totals = new Map<string, number>()
+      imported.forEach(payment => totals.set(payment.supplierCostId, (totals.get(payment.supplierCostId) || 0) + payment.amount))
+      setSupplierCosts(items => items.map(cost => {
+        const added = totals.get(cost.id) || 0
+        if (!added) return cost
+        const paid = confirmedSupplierPaid(cost.id, supplierPayments) + added
+        const status: SupplierCost['status'] = paid >= cost.amount ? 'Paid' : cost.dueDate < today() ? 'Overdue' : paid > 0 ? 'Partially Paid' : 'Unpaid'
+        return { ...cost, paid, status }
+      }))
+    }
+  }
+
   const addRecord = (type: QuickActionType, values: Record<string, string>) => {
     if (type === 'document') setDocuments((items) => [{ id: id(), name: values.name, category: values.category, relatedType: values.relatedType as DocumentRecord['relatedType'], relatedReference: values.relatedReference, url: values.url, recordedAt: today(), status: values.status as DocumentRecord['status'] }, ...items])
     if (type === 'supplier-cost') setSupplierCosts((items) => [{ id: id(), bookingId: values.bookingId, supplier: values.supplier, category: values.category, amount: Number(values.amount), dueDate: values.dueDate, paid: 0, status: values.dueDate < today() ? 'Overdue' : 'Unpaid' }, ...items])
@@ -216,7 +282,7 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
       setSupplierPayments((items) => [payment, ...items])
       setSupplierCosts((items) => items.map((item) => item.id === cost.id ? { ...item, paid, status } : item))
     }
-    if (type === 'package') setPackages((items) => [{ id: id(), code: values.code, name: values.name, category: values.category, destination: values.destination, departureLocation: values.departureLocation?.trim() || undefined, departureDate: values.departureDate?.trim() || undefined, sourceAgent: values.sourceAgent?.trim() || undefined, notes: values.notes?.trim() || undefined, duration: values.duration, price: Number(values.price), estimatedCost: values.estimatedCost?.trim() ? Number(values.estimatedCost) : null, currency: 'NGN', availability: values.availability?.trim() ? Number(values.availability) : null, status: (values.status || 'Draft') as TravelPackage['status'] }, ...items])
+    if (type === 'package') setPackages((items) => [{ id: id(), code: values.code, name: values.name, category: values.category, destination: values.destination, departureLocation: values.departureLocation?.trim() || undefined, departureDate: values.departureDate?.trim() || undefined, returnDate: values.returnDate?.trim() || undefined, sourceAgent: values.sourceAgent?.trim() || undefined, notes: values.notes?.trim() || undefined, duration: values.duration, price: Number(values.price), estimatedCost: values.estimatedCost?.trim() ? Number(values.estimatedCost) : null, currency: 'NGN', availability: values.availability?.trim() ? Number(values.availability) : null, status: (values.status || 'Draft') as TravelPackage['status'] }, ...items])
     if (type === 'lead') setLeads((items) => [{ id: id(), reference: `RHQ-${today().slice(0, 4)}-${crypto.randomUUID().slice(0, 8).toUpperCase()}`, name: values.name, phone: values.phone, email: values.email, service: values.service, travelPeriod: values.travelPeriod || 'Flexible', preferredDepartureDate: values.preferredDepartureDate || undefined, departureLocation: values.departureLocation?.trim() || undefined, state: values.state?.trim() || undefined, travelTiming: values.travelTiming || undefined, paymentPlan: values.paymentPlan || undefined, source: values.source, status: (values.status || 'New') as Lead['status'], receivedAt: today(), followUp: values.followUp || undefined, groupSize: Number(values.groupSize || 1), city: values.city }, ...items])
     if (type === 'customer') setCustomers((items) => [{ id: id(), reference: reference('CUS'), name: values.name, phone: values.phone, email: values.email, nationality: values.nationality || 'Nigerian', city: values.city, historical: values.historical === 'true', createdAt: today() }, ...items])
     if (type === 'booking') {
@@ -230,7 +296,7 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
           setPackages((items) => items.map((item) => item.id === selectedPackage.id ? { ...item, availability, status: packageAvailabilityStatus(item.status, availability) } : item))
         }
       }
-      setBookings((items) => [{ id: id(), reference: `BKG-${today().slice(0, 4)}-${crypto.randomUUID().slice(0, 8).toUpperCase()}`, customerId: values.customerId, packageId: values.packageId || undefined, packageName: values.packageName, agreedPrice: Number(values.agreedPrice || values.amount), partySize, currency: 'NGN', bookingDate: today(), departureDate: values.departureDate, returnDate: values.returnDate, status, travelDetails: { airline:values.airline || undefined, flightNumber:values.flightNumber || undefined, pnr:values.pnr || undefined, departureAirport:values.departureAirport || undefined, arrivalAirport:values.arrivalAirport || undefined, departureTime:values.departureTime || undefined, arrivalTime:values.arrivalTime || undefined, terminal:values.terminal || undefined, ticketNumber:values.ticketNumber || undefined, accommodation:values.accommodation || undefined, additionalServices:values.additionalServices || undefined, instructions:values.instructions || undefined } }, ...items])
+      setBookings((items) => [{ id: id(), reference: values.reference || `BKG-${today().slice(0, 4)}-${crypto.randomUUID().slice(0, 8).toUpperCase()}`, customerId: values.customerId, packageId: values.packageId || undefined, packageName: values.packageName, agreedPrice: Number(values.agreedPrice || values.amount), partySize, currency: 'NGN', bookingDate: values.bookingDate || today(), departureDate: values.departureDate, returnDate: values.returnDate, status, travelDetails: { airline:values.airline || undefined, flightNumber:values.flightNumber || undefined, pnr:values.pnr || undefined, departureAirport:values.departureAirport || undefined, arrivalAirport:values.arrivalAirport || undefined, departureTime:values.departureTime || undefined, arrivalTime:values.arrivalTime || undefined, terminal:values.terminal || undefined, ticketNumber:values.ticketNumber || undefined, accommodation:values.accommodation || undefined, additionalServices:values.additionalServices || undefined, instructions:values.instructions || undefined } }, ...items])
     }
     if (type === 'payment') {
       const enteredCustomerName = values.customerName?.split(' — ')[0].trim().toLocaleLowerCase()
@@ -242,7 +308,7 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
       }
       if (customer) {
         const selectedBooking = bookings.find((booking) => booking.id === values.bookingId && booking.customerId === customer!.id)
-        setPayments((items) => [{ id: id(), reference: reference('PAY'), bookingId: selectedBooking?.id, customerId: customer!.id, packageId: values.purposeType === 'package' ? values.packageId || undefined : undefined, purpose: values.purposeType === 'package' ? (selectedBooking?.packageName || packages.find((item) => item.id === values.packageId)?.name || 'Package payment') : values.customPurpose.trim(), amount: Number(values.amount), date: values.date, method: values.method as Payment['method'], status: (values.status || 'Confirmed') as Payment['status'], transactionReference: values.transactionReference || undefined }, ...items])
+        setPayments((items) => [{ id: id(), reference: values.reference || reference('PAY'), bookingId: selectedBooking?.id, customerId: customer!.id, packageId: values.purposeType === 'package' ? values.packageId || undefined : undefined, purpose: values.purposeType === 'package' ? (selectedBooking?.packageName || packages.find((item) => item.id === values.packageId)?.name || 'Package payment') : values.customPurpose.trim(), amount: Number(values.amount), date: values.date, method: values.method as Payment['method'], status: (values.status || 'Confirmed') as Payment['status'], transactionReference: values.transactionReference || undefined }, ...items])
       }
     }
     if (type === 'traveller') { const linkedCustomer = customers.find((customer) => customer.id === values.customerId); setTravellers((items) => [{ id: id(), name: values.name?.trim() || linkedCustomer?.name || 'Unnamed traveller', customerId: linkedCustomer?.id, bookingId: values.bookingId, nationality: values.nationality || linkedCustomer?.nationality || 'Nigerian', passportExpiry: values.passportExpiry || undefined, status: (values.status || 'Not Started') as Traveller['status'], group: values.group?.trim() || undefined, documentsComplete: values.documentsComplete === 'true' }, ...items]) }
@@ -458,7 +524,7 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
   }
   const retryLoad = () => { setDataError(null); setDataReady(false); setLoadRetry((attempt) => attempt + 1) }
 
-  const value = useMemo(() => ({ mode, saveNotice, saveError, retrySave, dismissSaveNotice, inlineEditOpen, setInlineEditOpen, leads, customers, bookings, packages, payments, travellers, supplierCosts, supplierPayments, documents, addUploadedDocument, action, setAction, actionDefaults, deleteRecords, undoAvailable, undoDelete, addRecord, editing, setEditing, updateRecord, updateLeadFollowUp, convertLead, conversionLeadId, cancelLeadConversion, completeLeadConversion, reversePayment, voidSupplierPayment }), [mode, saveNotice, saveError, retrySave, dismissSaveNotice, inlineEditOpen, undoAvailable, leads, customers, bookings, packages, payments, travellers, supplierCosts, supplierPayments, documents, action, actionDefaults, editing, conversionLeadId])
+  const value = useMemo(() => ({ mode, saveNotice, saveError, retrySave, dismissSaveNotice, inlineEditOpen, setInlineEditOpen, leads, customers, bookings, packages, payments, travellers, supplierCosts, supplierPayments, documents, addUploadedDocument, action, setAction, actionDefaults, deleteRecords, undoAvailable, undoDelete, addRecord, importRecords, editing, setEditing, updateRecord, updateLeadFollowUp, convertLead, conversionLeadId, cancelLeadConversion, completeLeadConversion, reversePayment, voidSupplierPayment }), [mode, saveNotice, saveError, retrySave, dismissSaveNotice, inlineEditOpen, undoAvailable, leads, customers, bookings, packages, payments, travellers, supplierCosts, supplierPayments, documents, action, actionDefaults, editing, conversionLeadId])
   return <StoreContext.Provider value={value}>{dataError ? <AppErrorScreen kind="database" detail={dataError} onRetry={retryLoad} /> : !dataReady ? (showLoadingSkeleton ? <WorkspaceSkeleton /> : <div className="workspace-loading-pending" role="status" aria-label="Loading workspace" />) : <>{children}</>}</StoreContext.Provider>
 }
 

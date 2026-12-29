@@ -120,6 +120,7 @@ export function QuickActionModal({ inline = false }: { inline?: boolean } = {}) 
     if (action === 'supplier-payment' && (!values.date || !Number.isFinite(Date.parse(values.date)))) return setError('Enter a valid date the supplier payment was made.')
     if (action === 'supplier-payment' && !supplierCosts.some((cost) => cost.id === values.supplierCostId && cost.paid < cost.amount)) return setError('Select a supplier cost with an outstanding balance.')
     if (action === 'supplier-payment' && Number(values.amount) > (supplierCosts.find((cost) => cost.id === values.supplierCostId)?.amount ?? 0) - (supplierCosts.find((cost) => cost.id === values.supplierCostId)?.paid ?? 0)) return setError('Payment cannot exceed the outstanding supplier balance.')
+    if (action === 'package' && values.departureDate && values.returnDate && new Date(values.returnDate) <= new Date(values.departureDate)) return setError('Package return date must be after the departure date.')
     if (action === 'package' && (!Number.isFinite(Number(values.price)) || Number(values.price) <= 0)) return setError('Package selling price must be a valid number greater than zero.')
     if (action === 'package' && (!Number.isFinite(Number(values.estimatedCost || 0)) || Number(values.estimatedCost || 0) < 0)) return setError('Estimated cost must be a valid amount of zero or more.')
     if (action === 'package' && Number(values.estimatedCost || 0) > Number(values.price)) return setError('Estimated cost cannot exceed the selling price.')
@@ -251,7 +252,8 @@ export function QuickActionModal({ inline = false }: { inline?: boolean } = {}) 
         <Field label="Package name"><Input name="name" defaultValue={value('name')} required /></Field>
         <Field label="Category"><Select name="category" defaultValue={value('category', 'Umrah')}><option>Umrah</option><option>Hajj</option><option>Other Tours</option><option>General Travel</option></Select></Field>
         <Field label="Departure location" hint="City the package departs from. Use a consistent city name so packages can be filtered and sorted."><Input name="departureLocation" list="package-departure-locations" defaultValue={value('departureLocation')} placeholder="e.g. Kano, Abuja, Lagos" /><datalist id="package-departure-locations"><option value="Abuja" /><option value="Lagos" /><option value="Kano" /><option value="Kaduna" /><option value="Port Harcourt" /><option value="Other" /></datalist></Field>
-        <Field label="Departure date(s)" hint="Use a date range or list multiple departure options where applicable."><Input name="departureDate" defaultValue={value('departureDate')} placeholder="e.g. 15 Dec 2026 – 28 Dec 2026" /></Field>
+        <Field label="Departure date"><Input name="departureDate" type="date" defaultValue={value('departureDate')} /></Field>
+        <Field label="Return date"><Input name="returnDate" type="date" defaultValue={value('returnDate')} /></Field>
         <Field label="Source agent"><Input name="sourceAgent" defaultValue={value('sourceAgent')} placeholder="e.g. Raudah Travels" /></Field>
         <Field label="Destination"><Input name="destination" defaultValue={value('destination', 'Makkah & Madinah')} required /></Field>
         <Field label="Duration"><Input name="duration" defaultValue={value('duration')} placeholder="e.g. 10 days" required /></Field>

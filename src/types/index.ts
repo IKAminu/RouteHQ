@@ -45,6 +45,7 @@ export interface TravelPackage {
   destination: string
   departureLocation?: string
   departureDate?: string
+  returnDate?: string
   sourceAgent?: string
   notes?: string
   duration: string

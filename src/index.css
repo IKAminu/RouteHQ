@@ -5041,3 +5041,19 @@
   .package-store-card { transition:none; }
   .package-store-card:hover { transform:none; }
 }
+
+/* Booking progress: operational milestones. */
+.booking-progress-workflow{display:grid;gap:18px}
+.booking-progress-track{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px}
+.booking-progress-step{display:grid;min-width:0;justify-items:center;gap:7px;text-align:center}
+.booking-progress-step>span{display:grid;width:30px;height:30px;place-items:center;border:1px solid var(--border-strong);border-radius:50%;background:var(--surface-2);color:var(--text-muted);font-size:12px;font-weight:650}
+.booking-progress-step.is-done>span{border-color:var(--success-border);background:var(--success-fill);color:var(--success-text)}
+.booking-progress-step.is-current>span{border:2px solid var(--primary);background:var(--primary-soft);color:var(--primary)}
+.booking-progress-step small{max-width:100%;color:var(--text-muted);font-size:12px;line-height:1.35}
+.booking-progress-step.is-current small{color:var(--text);font-weight:650}
+.booking-next-action{display:flex;align-items:center;justify-content:space-between;gap:14px;border:1px solid var(--border);border-radius:12px;background:var(--surface-2);padding:14px}
+.booking-next-action>div{display:grid;min-width:0;gap:4px}
+.booking-next-action strong{color:var(--text);font-size:14px}
+.booking-next-action span{color:var(--text-muted);font-size:12px;line-height:1.45}
+.booking-next-action .button{flex:none}
+@media(max-width:767px){.booking-progress-track{grid-template-columns:repeat(3,minmax(0,1fr));row-gap:14px}.booking-next-action{align-items:stretch;flex-direction:column}.booking-next-action .button{width:100%}}

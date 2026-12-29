@@ -9,7 +9,7 @@ import { QuickActionModal } from '@/components/QuickActionModal'
 import { RecordDetailsPanel } from '@/components/RecordDetailsPanel'
 import { bookingBalance, confirmedPaid, money, shortDate, supplierOutstanding, travellerCount, todayDate } from '@/lib/business'
 import { supabase } from '@/lib/supabase'
-import type { QuickActionType } from '@/types'
+import type { Booking, QuickActionType } from '@/types'
 import { useTheme } from '@/theme/ThemeProvider'
 
 type DeletableRecordType = 'lead' | 'customer' | 'package' | 'booking' | 'traveller' | 'supplier-cost' | 'document'

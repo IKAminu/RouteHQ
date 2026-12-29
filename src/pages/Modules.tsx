@@ -455,10 +455,38 @@ export function BookingsPage() {
   const selectedBooking = bookings.find((item) => item.id === selectedBookingId)
   const bookingTravellers = travellers.filter((item) => item.bookingId === selectedBookingId)
   const bookingPayments = payments.filter((item) => item.bookingId === selectedBookingId)
+  const bookingStages: Booking['status'][] = ['Pending Confirmation', 'Confirmed', 'In Preparation', 'Ready for Travel', 'Travelling', 'Completed']
+  const currentStage = selectedBooking ? (selectedBooking.status === 'Enquiry' ? 0 : bookingStages.indexOf(selectedBooking.status)) : -1
+  const nextStage = currentStage >= 0 && currentStage < bookingStages.length - 1 ? bookingStages[currentStage + 1] : null
+  const advanceBooking = () => {
+    if (!selectedBooking || !nextStage) return
+    const travel = selectedBooking.travelDetails || {}
+    updateRecord('booking', selectedBooking.id, {
+      packageName: selectedBooking.packageName,
+      agreedPrice: String(selectedBooking.agreedPrice),
+      partySize: String(selectedBooking.partySize),
+      departureDate: selectedBooking.departureDate,
+      returnDate: selectedBooking.returnDate,
+      status: nextStage,
+      airline: travel.airline || '',
+      flightNumber: travel.flightNumber || '',
+      pnr: travel.pnr || '',
+      departureAirport: travel.departureAirport || '',
+      arrivalAirport: travel.arrivalAirport || '',
+      departureTime: travel.departureTime || '',
+      arrivalTime: travel.arrivalTime || '',
+      terminal: travel.terminal || '',
+      ticketNumber: travel.ticketNumber || '',
+      accommodation: travel.accommodation || '',
+      additionalServices: travel.additionalServices || '',
+      instructions: travel.instructions || '',
+    })
+  }
   const rows = bookings.filter((item) => (!controls.filter || item.status === controls.filter) && `${item.reference} ${item.packageName} ${customers.find((c) => c.id === item.customerId)?.name}`.toLowerCase().includes(controls.query.toLowerCase()))
   return <Module title="Bookings" description="Commercial travel arrangements connecting customers, travellers and payments." actionLabel="Create booking" actionType="booking" recordType="booking" importKinds={["booking"]} records={rows} options={['Pending Confirmation', 'Confirmed', 'In Preparation', 'Ready for Travel', 'Travelling', 'Completed']} {...controls} detailsPanel={selectedBooking ? <RecordDetailsPanel type="booking" id={selectedBooking.id} title={selectedBooking.packageName || selectedBooking.reference} subtitle={selectedBooking.reference} sections={[
     { title: 'Booking overview', items: [{ label: 'Customer', value: customers.find((item) => item.id === selectedBooking.customerId)?.name || 'Customer unavailable' }, { label: 'Status', value: <Badge>{selectedBooking.status}</Badge> }, { label: 'Booking date', value: shortDate(selectedBooking.bookingDate) }, { label: 'Supplier', value: selectedBooking.supplier }] },
     { title: 'Travel dates', items: [{ label: 'Departure', value: shortDate(selectedBooking.departureDate) }, { label: 'Return', value: shortDate(selectedBooking.returnDate) }, { label: 'Travellers', value: selectedBooking.partySize }] },
+    { title: 'Booking progress', content: <div className="booking-progress-workflow"><div className="booking-progress-track">{bookingStages.map((stage, index) => <div className={`booking-progress-step${index < currentStage ? ' is-done' : index === currentStage ? ' is-current' : ''}`} key={stage}><span>{index < currentStage ? '✓' : index + 1}</span><small>{stage}</small></div>)}</div><div className="booking-next-action"><div><strong>{selectedBooking.status === 'Cancelled' ? 'Booking cancelled' : nextStage ? `Next: ${nextStage}` : 'Journey completed'}</strong><span>{selectedBooking.status === 'Cancelled' ? 'This booking no longer reserves package places.' : nextStage ? 'Advance the booking when this operational milestone is complete.' : 'All booking milestones have been completed.'}</span></div>{nextStage && <Button onClick={advanceBooking}>Mark {nextStage}</Button>}</div></div> },
     { title: 'Financial summary', items: [{ label: 'Agreed price', value: money(selectedBooking.agreedPrice), emphasis: true }, { label: 'Confirmed payments', value: money(confirmedPaid(selectedBooking.id, payments)) }, { label: 'Outstanding balance', value: money(bookingBalance(selectedBooking, payments)), emphasis: true }] },
     { title: `Travelling party · ${bookingTravellers.length}`, content: <><div className="record-related-list">{bookingTravellers.map((traveller) => <div key={traveller.id}><strong>{traveller.name}</strong><span>{traveller.group || 'Individual'} · {traveller.status}</span><span>{traveller.documentsComplete ? 'Documents complete' : 'Documents need attention'}</span></div>)}</div><Button variant="secondary" onClick={() => setAction('traveller', { bookingId: selectedBooking.id, customerId: selectedBooking.customerId })}><Plus size={14}/> Add traveller</Button></> },
     { title: 'Additional products', content: <BookingProductsPanel bookingId={selectedBooking.id}/> },

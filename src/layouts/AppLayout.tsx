@@ -17,11 +17,12 @@ const primaryQuickActions = [
 ]
 
 const groups = [
-  { label: 'Overview', links: [{ to: '/', label: 'Dashboard', icon: LayoutDashboard }] },
-  { label: 'Customers', links: [{ to: '/leads', label: 'Leads', icon: BriefcaseBusiness }, { to: '/customers', label: 'Customer records', icon: Users }] },
-  { label: 'Travel management', links: [{ to: '/packages', label: 'Packages', icon: Package }, { to: '/products', label: 'Products', icon: Boxes }, { to: '/bookings', label: 'Bookings', icon: BookOpen }, { to: '/travellers', label: 'Travellers & operations', icon: CalendarCheck }] },
-  { label: 'Finance', links: [{ to: '/payments', label: 'Payments & balances', icon: CircleDollarSign }, { to: '/suppliers', label: 'Supplier payments', icon: WalletCards }] },
-  { label: 'Administration', links: [{ to: '/notes', label: 'Notes', icon: StickyNote }, { to: '/settings', label: 'Settings', icon: Settings }] },
+  { label: '', links: [{ to: '/', label: 'Today', icon: LayoutDashboard }] },
+  { label: 'Sales', links: [{ to: '/leads', label: 'Leads', icon: BriefcaseBusiness }, { to: '/customers', label: 'Customers', icon: Users }] },
+  { label: 'Trips', links: [{ to: '/bookings', label: 'Bookings', icon: BookOpen }, { to: '/travellers', label: 'Travellers', icon: CalendarCheck }] },
+  { label: 'Catalogue', links: [{ to: '/packages', label: 'Packages', icon: Package }, { to: '/products', label: 'Products', icon: Boxes }] },
+  { label: 'Finance', links: [{ to: '/payments', label: 'Payments', icon: CircleDollarSign }, { to: '/suppliers', label: 'Suppliers', icon: WalletCards }] },
+  { label: '', links: [{ to: '/notes', label: 'Notes', icon: StickyNote }, { to: '/settings', label: 'Settings', icon: Settings }] },
 ]
 
 export function AppLayout() {

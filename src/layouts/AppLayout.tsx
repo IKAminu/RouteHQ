@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { NavLink, Outlet, useNavigate } from 'react-router'
-import { ArrowUpRight, Bell, Boxes, BookOpen, BriefcaseBusiness, CalendarCheck, CheckCircle2, ChevronDown, CircleDollarSign, CreditCard, LayoutDashboard, LoaderCircle, LogOut, Menu, Package, Plus, Settings, ShieldCheck, StickyNote, UserPlus, Users, WalletCards, X } from 'lucide-react'
+import { ArrowUpRight, Bell, Boxes, BookOpen, BriefcaseBusiness, CalendarCheck, CheckCircle2, ChevronDown, CircleDollarSign, CreditCard, LayoutDashboard, LoaderCircle, LogOut, Menu, MoreHorizontal, Package, Plus, Settings, ShieldCheck, StickyNote, UserPlus, Users, WalletCards, X } from 'lucide-react'
 import { supabase } from '@/lib/supabase'
 import { useAppStore } from '@/hooks/useAppStore'
 import { Button, IconButton } from '@/components/ui'
@@ -160,7 +160,16 @@ export function AppLayout() {
       </header>
       <main id="main-content" tabIndex={-1}><Outlet /></main>
     </div>
-    <div className={`mobile-quick-actions ${quickActionsOpen ? 'is-open' : ''}`} ref={mobileQuickActionsRef}><div className="mobile-quick-menu" aria-hidden={!quickActionsOpen}>{primaryQuickActions.map(({ type, label, icon: Icon }, index) => <button className={`mobile-quick-option mobile-quick-option-${index + 1}`} key={type} type="button" tabIndex={quickActionsOpen ? 0 : -1} onClick={() => { setAction(type); setQuickActionsOpen(false) }}><Icon size={17} /><span>{label}</span></button>)}</div><button className="mobile-fab" aria-label={quickActionsOpen ? "Close quick actions" : "Open quick actions"} aria-expanded={quickActionsOpen} onClick={() => setQuickActionsOpen((open) => !open)}><Plus size={22} /></button></div>
+    <nav className="mobile-bottom-nav" aria-label="Primary navigation">
+      <NavLink to="/" end aria-label="Today" title="Today" onClick={() => setQuickActionsOpen(false)}><LayoutDashboard size={19}/><span>Today</span></NavLink>
+      <NavLink to="/bookings" aria-label="Bookings" title="Bookings" onClick={() => setQuickActionsOpen(false)}><BookOpen size={19}/><span>Bookings</span></NavLink>
+      <button className="mobile-nav-create" type="button" aria-label={quickActionsOpen ? "Close quick actions" : "Create new"} aria-expanded={quickActionsOpen} onClick={() => setQuickActionsOpen((open) => !open)}><Plus size={23}/></button>
+      <NavLink to="/payments" aria-label="Payments" title="Payments" onClick={() => setQuickActionsOpen(false)}><CircleDollarSign size={19}/><span>Payments</span></NavLink>
+      <button type="button" aria-label="More navigation" title="More" onClick={() => { setMenuOpen(true); setQuickActionsOpen(false) }}><MoreHorizontal size={20}/><span>More</span></button>
+    </nav>
+    <div className={`mobile-quick-actions ${quickActionsOpen ? 'is-open' : ''}`} ref={mobileQuickActionsRef}>
+      <div className="mobile-quick-menu" aria-hidden={!quickActionsOpen}>{primaryQuickActions.map(({ type, label, icon: Icon }, index) => <button className={`mobile-quick-option mobile-quick-option-${index + 1}`} key={type} type="button" tabIndex={quickActionsOpen ? 0 : -1} onClick={() => { setAction(type); setQuickActionsOpen(false) }}><Icon size={17} /><span>{label}</span></button>)}</div>
+    </div>
     <QuickActionModal />
     <LeadConversionModal key={conversionLeadId || 'closed'} />
   </div>

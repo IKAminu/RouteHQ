@@ -4889,3 +4889,44 @@
   :root .topbar { gap: 4px; padding-inline: 8px; }
   :root .top-actions { gap: 0; }
 }
+
+
+/* Tablet rail and dark-theme frame refinements. */
+@media (min-width: 640px) and (max-width: 900px) {
+  :root .sidebar {
+    position: fixed;
+    inset: 0 auto 0 0;
+    z-index: 40;
+    height: 100dvh;
+    transform: none;
+    visibility: visible;
+    pointer-events: auto;
+    box-shadow: none;
+  }
+  :root .mobile-overlay,
+  :root .menu-button,
+  :root .mobile-close { display: none; }
+  :root .main-column { margin-left: 72px; }
+}
+:root[data-theme='dark'] .sidebar,
+:root[data-theme='dark'] .topbar {
+  background: var(--surface-glass);
+  border-color: var(--border);
+}
+:root[data-theme='dark'] .nav-group a { color: var(--text-muted); }
+:root[data-theme='dark'] .nav-group a:hover {
+  background: var(--surface-2);
+  color: var(--text);
+}
+:root[data-theme='dark'] .nav-group a.active {
+  border: 0;
+  background: var(--primary-soft);
+  color: var(--text);
+  box-shadow: none;
+}
+:root[data-theme='dark'] .nav-group a.active::before { background: var(--primary); }
+:root[data-theme='dark'] .nav-group a.active svg { color: var(--primary); }
+:root[data-theme='dark'] .mobile-bottom-nav {
+  border-color: var(--border);
+  background: var(--surface-glass);
+}

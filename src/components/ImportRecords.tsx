@@ -34,6 +34,28 @@ const date=(v:string)=>{
  if(parsed.getUTCFullYear()!==Number(year)||parsed.getUTCMonth()+1!==Number(month)||parsed.getUTCDate()!==Number(day))return ''
  return year+'-'+month.padStart(2,'0')+'-'+day.padStart(2,'0')
 }
+const parseFlexibleDate=(value:string,year?:string)=>{
+ const raw=value.trim();if(!raw)return ''
+ const direct=date(raw);if(direct)return direct
+ if(!year)return ''
+ const dayMonth=raw.match(/^(\\d{1,2})\\s+([A-Za-z]{3,9})\\.?$/)
+ const monthDay=raw.match(/^([A-Za-z]{3,9})\\.?\\s+(\\d{1,2})$/)
+ if(dayMonth)return date(dayMonth[1]+' '+dayMonth[2]+' '+year)
+ if(monthDay)return date(monthDay[1]+' '+monthDay[2]+' '+year)
+ return ''
+}
+const parsePackageDateRange=(value:string)=>{
+ const cleaned=value.replace(/\\([^)]*\\)/g,'').trim()
+ const parts=cleaned.split(/\\s+(?:–|—|-|to)\\s+/i)
+ if(parts.length!==2)return null
+ const end=parseFlexibleDate(parts[1]);if(!end)return null
+ let start=parseFlexibleDate(parts[0],end.slice(0,4));if(!start)return null
+ if(start>=end&&Number(start.slice(5,7))>Number(end.slice(5,7))){
+  start=parseFlexibleDate(parts[0],String(Number(end.slice(0,4))-1))
+ }
+ if(!start||start>=end)return null
+ return {departureDate:start,returnDate:end}
+}
 const norm=(v:string)=>v.trim().toLowerCase()
 const letters=(i:number)=>{let s='';for(i++;i>0;i=Math.floor((i-1)/26))s=String.fromCharCode(65+(i-1)%26)+s;return s}
 export function ImportRecords({kind,onClose}:{kind:Kind;onClose:()=>void}) {
@@ -47,6 +69,7 @@ export function ImportRecords({kind,onClose}:{kind:Kind;onClose:()=>void}) {
   required.forEach(k=>{if(!v[k]?.trim())out.issues.push('Missing '+(fields.find(f=>f.key===k)?.label||k))})
   const numKeys=kind==='booking'?['agreedPrice','partySize']:kind==='payment'||kind==='supplier-cost'||kind==='supplier-payment'?['amount']:kind==='product'?['cost','price']:kind==='package'?['price','estimatedCost','availability']:kind==='lead'?['groupSize']:[]
   numKeys.forEach(k=>{if(v[k]!==''&&(!Number.isFinite(Number(v[k]))||Number(v[k])<0||(k==='partySize'||k==='groupSize')&&!Number.isInteger(Number(v[k]))||['agreedPrice','amount','price'].includes(k)&&Number(v[k])<=0))out.issues.push('Invalid number: '+k)})
+  if(kind==='package'&&v.departureDate){const range=parsePackageDateRange(v.departureDate);if(range){v.departureDate=range.departureDate;if(!v.returnDate)v.returnDate=range.returnDate}}
   dateKeys.filter(k=>fields.some(f=>f.key===k)).forEach(k=>{if(v[k]){const parsed=date(v[k]);if(!parsed)out.issues.push('Invalid date: '+k);else v[k]=parsed}})
   const enums:Record<string,string[]>={status:kind==='product'?['Active','Archived']:kind==='booking'?['Enquiry','Pending Confirmation','Confirmed','In Preparation','Ready for Travel','Travelling','Completed','Cancelled']:kind==='payment'?['Pending','Confirmed','Reversed','Failed']:kind==='package'?['Draft','Active','Fully Booked','Unavailable','Archived']:kind==='lead'?['New','Contacted','Follow-up Required','Interested','Nurture','Converted','Not Interested','Lost']:[]}
   if(kind==='product'&&v.category){const category=['Visa','Ticket','Hotel','Transport','Custom'].find(x=>norm(x)===norm(v.category));if(!category)out.issues.push('Unknown product type: '+v.category);else v.category=category}

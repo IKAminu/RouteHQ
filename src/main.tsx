@@ -1,4 +1,4 @@
-import React from 'react'
+import '@fontsource-variable/inter'\nimport React from 'react'
 import ReactDOM from 'react-dom/client'
 import App from './App'
 import { AppErrorBoundary } from './components/AppErrorScreen'

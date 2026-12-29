@@ -20,6 +20,7 @@ type Application = {
   status: string
   review_notes: string | null
   submitted_at: string
+  reapply_allowed: boolean
 }
 
 type AgencyContext = {
@@ -102,7 +103,9 @@ function ApplicationStatus({ application, onRefresh, onReapply, onSignOut }: { a
     <div className={`application-status status-${application.status}`}>{application.status.replace('_',' ')}</div>
     <p className="onboarding-copy">Your application was submitted on {new Date(application.submitted_at).toLocaleDateString()}. We will activate your agency workspace after review.</p>
     {application.review_notes && <div className="review-note"><strong>Review note</strong><p>{application.review_notes}</p></div>}
-    <div className="application-buttons"><Button variant="secondary" onClick={onRefresh}>Refresh status</Button>{application.status==='rejected' && <Button onClick={onReapply}>Submit a new application</Button>}</div>
+    {application.status==='rejected' && !application.reapply_allowed && <p className="onboarding-copy">This application has been rejected. Reapplying is disabled. Contact RouteHQ if you believe a new application should be permitted.</p>}
+    {application.status==='rejected' && application.reapply_allowed && <p className="onboarding-copy">RouteHQ has permitted you to submit one new application.</p>}
+    <div className="application-buttons"><Button variant="secondary" onClick={onRefresh}>Refresh status</Button>{application.status==='rejected' && application.reapply_allowed && <Button onClick={onReapply}>Submit a new application</Button>}</div>
   </section>
 }
 

@@ -2,7 +2,7 @@ import { ImportRecords } from '@/components/ImportRecords'
 import { createPortal } from 'react-dom'
 import { createContext, useContext, useEffect, useMemo, useState, useRef } from 'react'
 import { useNavigate, useSearchParams } from 'react-router'
-import { CalendarDays, Download, ExternalLink, Eye, FileText, FileUp, Filter, Info, LoaderCircle, Moon, MoreHorizontal, Pencil, Plus, RotateCcw, Search, Sun, Trash2, Upload, UserRoundCheck, X } from 'lucide-react'
+import { CalendarDays, Clock3, Download, ExternalLink, Eye, FileText, FileUp, Filter, Grid2X2, Info, List, LoaderCircle, MapPin, Moon, MoreHorizontal, Pencil, Plus, RotateCcw, Search, Sun, Trash2, Upload, UserRoundCheck, Users, X } from 'lucide-react'
 import { Badge, Button, EmptyState, Input, Modal, PageHeader, Select, TableShell } from '@/components/ui'
 import { useAppStore } from '@/hooks/useAppStore'
 import { QuickActionModal } from '@/components/QuickActionModal'
@@ -310,23 +310,73 @@ export function CustomersPage() {
 export function PackagesPage() {
   const navigate = useNavigate()
   const controls = useFilter()
-  const { packages, setAction, setEditing, setInlineEditOpen, deleteRecords } = useAppStore()
+  const { packages, bookings, setAction, setEditing, setInlineEditOpen, deleteRecords } = useAppStore()
   const [selectedPackageId, setSelectedPackageId] = useState<string | null>(null)
   const [departureFilter, setDepartureFilter] = useState('')
-  const [departureSort, setDepartureSort] = useState('asc')
+  const [categoryFilter, setCategoryFilter] = useState('All')
+  const [sortBy, setSortBy] = useState('soonest')
+  const [viewMode, setViewMode] = useState<'grid' | 'list'>(() => {
+    try { return localStorage.getItem('routehq-packages-view') === 'list' ? 'list' : 'grid' } catch { return 'grid' }
+  })
+  useEffect(() => { try { localStorage.setItem('routehq-packages-view', viewMode) } catch { /* Preference storage is optional. */ } }, [viewMode])
   const selectedPackage = packages.find((item) => item.id === selectedPackageId)
   const departureLocations = Array.from(new Set(packages.map((item) => item.departureLocation?.trim()).filter((location): location is string => Boolean(location)))).sort((a, b) => a.localeCompare(b))
+  const bookingCount = (packageId: string) => bookings.filter((booking) => booking.packageId === packageId && !['Cancelled', 'Enquiry'].includes(booking.status)).length
+  const bookedPlaces = (packageId: string) => bookings.filter((booking) => booking.packageId === packageId && !['Cancelled', 'Enquiry'].includes(booking.status)).reduce((sum, booking) => sum + booking.partySize, 0)
   const rows = packages
-    .filter((item) => (!controls.filter || item.status === controls.filter) && (!departureFilter || item.departureLocation === departureFilter) && `${item.code} ${item.name} ${item.category} ${item.destination} ${item.departureLocation || ''} ${item.departureDate || ''} ${item.returnDate || ''} ${item.sourceAgent || ''}`.toLowerCase().includes(controls.query.toLowerCase()))
-    .sort((a, b) => (a.departureLocation || 'ZZZ').localeCompare(b.departureLocation || 'ZZZ') * (departureSort === 'asc' ? 1 : -1))
-  return <Module title="Travel packages" description="Manage the internal catalogue, pricing, departure cities and availability." actionLabel="Create package" actionType="package" recordType="package" records={rows} options={['Active', 'Draft', 'Fully Booked', 'Unavailable', 'Archived']} {...controls} detailsPanel={selectedPackage ? <RecordDetailsPanel type="package" id={selectedPackage.id} title={selectedPackage.name} subtitle={selectedPackage.code} sections={[
+    .filter((item) => (!controls.filter || item.status === controls.filter) && (!departureFilter || item.departureLocation === departureFilter) && (categoryFilter === 'All' || item.category.toLowerCase() === categoryFilter.toLowerCase()) && `${item.code} ${item.name} ${item.category} ${item.destination} ${item.departureLocation || ''} ${item.departureDate || ''} ${item.returnDate || ''} ${item.sourceAgent || ''}`.toLowerCase().includes(controls.query.toLowerCase()))
+    .sort((a, b) => {
+      if (sortBy === 'price-low') return a.price - b.price
+      if (sortBy === 'price-high') return b.price - a.price
+      if (sortBy === 'most-booked') return bookingCount(b.id) - bookingCount(a.id)
+      return (a.departureDate || '9999-12-31').localeCompare(b.departureDate || '9999-12-31')
+    })
+  const categoryOptions = ['All', 'Umrah', 'Hajj', 'Tours', 'General']
+  const openBooking = (item: typeof packages[number]) => setAction('booking', { packageId: item.id, packageName: item.name, agreedPrice: String(item.price) })
+  const rowActions = (item: typeof packages[number]) => <RowActions primary={<ViewRecordButton label={`View ${item.name}`} onClick={() => setSelectedPackageId(item.id)}/>} actions={[{ label: 'Generate document', icon: FileText, onClick: () => navigate(`/documents?type=package&id=${encodeURIComponent(item.id)}`) }, { label: 'Edit', onClick: () => { setSelectedPackageId(item.id); setEditing({ type: 'package', id: item.id }); setAction('package'); setInlineEditOpen(true) } }, { label: 'Delete', danger: true, onClick: () => confirmRecordDelete('package', item.id, `package ${item.name}`, deleteRecords) }]}/>
+  return <Module title="Packages" description="Your agency's travel catalogue, pricing and departure availability." actionLabel="New package" actionType="package" recordType="package" records={rows} options={['Active', 'Draft', 'Fully Booked', 'Unavailable', 'Archived']} {...controls} detailsPanel={selectedPackage ? <RecordDetailsPanel type="package" id={selectedPackage.id} title={selectedPackage.name} subtitle={selectedPackage.code} sections={[
     { title: 'Package overview', items: [{ label: 'Category', value: selectedPackage.category }, { label: 'Destination', value: selectedPackage.destination }, { label: 'Duration', value: selectedPackage.duration }, { label: 'Status', value: <Badge>{selectedPackage.status}</Badge> }] },
-    { title: 'Travel dates', items: [{ label: 'Departure location', value: selectedPackage.departureLocation }, { label: 'Departure date', value: selectedPackage.departureDate }, { label: 'Return date', value: selectedPackage.returnDate }, { label: 'Source agent', value: selectedPackage.sourceAgent }] },
-    { title: 'Pricing and availability', items: [{ label: 'Selling price', value: money(selectedPackage.price), emphasis: true }, { label: 'Estimated cost', value: selectedPackage.estimatedCost == null ? 'Not set' : money(selectedPackage.estimatedCost) }, { label: 'Available places', value: selectedPackage.availability == null ? 'No capacity limit' : selectedPackage.availability }] },
+    { title: 'Travel dates', items: [{ label: 'Departure location', value: selectedPackage.departureLocation }, { label: 'Departure date', value: selectedPackage.departureDate ? shortDate(selectedPackage.departureDate) : 'Not set' }, { label: 'Return date', value: selectedPackage.returnDate ? shortDate(selectedPackage.returnDate) : 'Not set' }, { label: 'Source agent', value: selectedPackage.sourceAgent }] },
+    { title: 'Pricing and availability', items: [{ label: 'Selling price', value: money(selectedPackage.price), emphasis: true }, { label: 'Estimated cost', value: selectedPackage.estimatedCost == null ? 'Not set' : money(selectedPackage.estimatedCost) }, { label: 'Available places', value: selectedPackage.availability == null ? 'No capacity limit' : selectedPackage.availability }, { label: 'Active bookings', value: bookingCount(selectedPackage.id) }, { label: 'Travellers booked', value: bookedPlaces(selectedPackage.id) }] },
     { title: 'Package notes', content: <div className="record-notes">{selectedPackage.notes || 'No package notes recorded.'}</div> },
+    { title: 'Bookings using this package', content: bookings.filter(booking => booking.packageId === selectedPackage.id).length ? <div className="record-related-list">{bookings.filter(booking => booking.packageId === selectedPackage.id).map(booking => <button type="button" className="package-related-booking" key={booking.id} onClick={() => navigate(`/bookings?booking=${encodeURIComponent(booking.id)}`)}><strong>{booking.packageName}</strong><span>{booking.reference} · {booking.status}</span><b>{shortDate(booking.departureDate)}</b></button>)}</div> : <p className="record-empty">No bookings have been made for this package.</p> },
   ]} onClose={() => setSelectedPackageId(null)} /> : null}>
-    <div className="toolbar package-location-toolbar"><div className="filter-select"><Filter size={16} /><Select aria-label="Filter by departure location" value={departureFilter} onChange={(event) => setDepartureFilter(event.target.value)}><option value="">All departure locations</option>{departureLocations.map((location) => <option key={location} value={location}>{location}</option>)}</Select></div><div className="filter-select"><Select aria-label="Sort packages by departure location" value={departureSort} onChange={(event) => setDepartureSort(event.target.value)}><option value="asc">Departure: A to Z</option><option value="desc">Departure: Z to A</option></Select></div></div>
-    <TableShell><table><thead><tr><th><SelectAllCheckbox /></th><th>Package</th><th>Departure</th><th>Price</th><th>Availability / status</th><th>Actions</th></tr></thead><tbody>{rows.map((item) => <tr key={item.id}><td><RecordCheckbox id={item.id} /></td><td><strong>{item.name}</strong><span className="cell-sub">{item.code} · {item.category}</span></td><td>{item.departureLocation || 'Not specified'}<span className="cell-sub">{item.departureDate ? (item.returnDate ? item.departureDate+' to '+item.returnDate : item.departureDate) : 'Dates not set'}</span></td><td><strong>{money(item.price)}</strong></td><td>{item.status === 'Fully Booked' || item.status === 'Unavailable' || item.status === 'Archived' ? <Badge>{item.status}</Badge> : <span>{item.availability == null ? 'No capacity limit' : `${item.availability} places`} · {item.status}</span>}</td><td><RowActions primary={<ViewRecordButton label={`View ${item.name}`} onClick={() => setSelectedPackageId(item.id)}/>} actions={[{ label: 'Generate document', icon: FileText, onClick: () => navigate(`/documents?type=package&id=${encodeURIComponent(item.id)}`) }, { label: 'Edit', onClick: () => { setSelectedPackageId(item.id); setEditing({ type: 'package', id: item.id }); setAction('package'); setInlineEditOpen(true) } }, { label: 'Delete', danger: true, onClick: () => confirmRecordDelete('package', item.id, `package ${item.name}`, deleteRecords) }]}/></td></tr>)}</tbody></table>{!rows.length && <EmptyState title="No packages found" text="Adjust the search or filter, or create a new travel package." />}</TableShell><p className="info-note"><Info size={16} /> Booking prices are stored as snapshots. Changing a package never rewrites an existing booking.</p>
+    <div className="package-store-toolbar">
+      <div className="package-category-chips" aria-label="Filter packages by category">
+        {categoryOptions.map(category => <button type="button" key={category} className={categoryFilter === category ? 'active' : ''} aria-pressed={categoryFilter === category} onClick={() => setCategoryFilter(category)}>{category}</button>)}
+      </div>
+      <div className="package-store-controls">
+        <div className="filter-select"><MapPin size={16}/><Select aria-label="Filter by departure city" value={departureFilter} onChange={event => setDepartureFilter(event.target.value)}><option value="">All departure cities</option>{departureLocations.map(location => <option key={location} value={location}>{location}</option>)}</Select></div>
+        <Select aria-label="Sort packages" value={sortBy} onChange={event => setSortBy(event.target.value)}><option value="soonest">Soonest departure</option><option value="price-low">Price: low to high</option><option value="price-high">Price: high to low</option><option value="most-booked">Most booked</option></Select>
+        <div className="package-view-switch" role="group" aria-label="Package display">
+          <button type="button" aria-label="Grid view" aria-pressed={viewMode === 'grid'} className={viewMode === 'grid' ? 'active' : ''} onClick={() => setViewMode('grid')}><Grid2X2 size={16}/></button>
+          <button type="button" aria-label="List view" aria-pressed={viewMode === 'list'} className={viewMode === 'list' ? 'active' : ''} onClick={() => setViewMode('list')}><List size={16}/></button>
+        </div>
+      </div>
+    </div>
+    {!rows.length ? <EmptyState title="No packages found" text="Adjust the search or filters, or create a new travel package."/> : viewMode === 'grid' ? <div className="package-store-grid">
+      {rows.map(item => {
+        const unavailable = item.status !== 'Active' || (item.availability !== null && item.availability <= 0)
+        const booked = bookedPlaces(item.id)
+        return <article className={`package-store-card${item.status === 'Draft' || item.status === 'Archived' ? ' is-inactive' : ''}`} key={item.id}>
+          <div className={`package-store-cover category-${item.category.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`}>
+            <span className="package-cover-category">{item.category}</span>
+            <span className="package-cover-destination">{item.departureLocation || 'Departure city pending'} · {item.duration}</span>
+            {item.availability !== null && <span className="package-cover-seats">{item.availability > 0 ? `${item.availability} places left` : 'Sold out'}</span>}
+          </div>
+          <div className="package-store-body">
+            <div className="package-store-heading"><h3>{item.name}</h3><span>{item.code}</span></div>
+            <p className="package-store-destination">{item.destination || 'Destination not set'}</p>
+            <div className="package-store-meta"><span><CalendarDays size={14}/>{item.departureDate ? (item.returnDate ? `${shortDate(item.departureDate)} to ${shortDate(item.returnDate)}` : shortDate(item.departureDate)) : 'Dates not set'}</span><span><Clock3 size={14}/>{item.duration}</span></div>
+            <div className="package-store-stats"><span><Users size={14}/>{bookingCount(item.id)} bookings · {booked} travellers</span><Badge>{item.status}</Badge></div>
+            <div className="package-store-price"><span>From</span><strong>{money(item.price)}</strong><small>per person</small></div>
+            <div className="package-store-actions"><Button disabled={unavailable} onClick={() => openBooking(item)}>Book now</Button><Button variant="secondary" onClick={() => setSelectedPackageId(item.id)}>Details</Button></div>
+            <div className="package-store-more">{rowActions(item)}</div>
+          </div>
+        </article>
+      })}
+    </div> : <TableShell><table><thead><tr><th><SelectAllCheckbox /></th><th>Package</th><th>Departure</th><th>Price</th><th>Availability / status</th><th>Actions</th></tr></thead><tbody>{rows.map(item => <tr key={item.id}><td><RecordCheckbox id={item.id}/></td><td><button type="button" className="booking-name-link" onClick={() => setSelectedPackageId(item.id)}><strong>{item.name}</strong><span className="cell-sub">{item.code} · {item.category}</span></button></td><td>{item.departureLocation || 'Not specified'}<span className="cell-sub">{item.departureDate ? (item.returnDate ? `${shortDate(item.departureDate)} to ${shortDate(item.returnDate)}` : shortDate(item.departureDate)) : 'Dates not set'}</span></td><td><strong>{money(item.price)}</strong></td><td>{item.status === 'Fully Booked' || item.status === 'Unavailable' || item.status === 'Archived' ? <Badge>{item.status}</Badge> : <span>{item.availability == null ? 'No capacity limit' : `${item.availability} places`} · {item.status}</span>}</td><td>{rowActions(item)}</td></tr>)}</tbody></table></TableShell>}
+    <p className="info-note"><Info size={16}/> Booking prices are saved as snapshots. Changing a package never rewrites an existing booking. Booking and traveller counts exclude cancelled and enquiry records.</p>
   </Module>
 }
 

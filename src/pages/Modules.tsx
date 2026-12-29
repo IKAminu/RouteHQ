@@ -441,7 +441,7 @@ export function BookingsPage() {
   const navigate = useNavigate()
   const controls = useFilter()
   const [bookingParams, setBookingParams] = useSearchParams()
-  const { bookings, customers, travellers, payments, setAction, setEditing, setInlineEditOpen, deleteRecords } = useAppStore()
+  const { bookings, customers, travellers, payments, setAction, setEditing, setInlineEditOpen, deleteRecords, updateRecord } = useAppStore()
   const [selectedBookingId, setSelectedBookingId] = useState<string | null>(() => bookingParams.get('booking'))
   useEffect(() => { setSelectedBookingId(bookingParams.get('booking')) }, [bookingParams])
   const openBooking = (id: string) => {

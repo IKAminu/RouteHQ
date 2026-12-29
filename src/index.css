@@ -5004,12 +5004,12 @@
 .package-store-card { min-width:0; overflow:hidden; display:flex; flex-direction:column; border:1px solid var(--border); border-radius:16px; background:var(--surface); box-shadow:var(--e1); transition:transform 180ms cubic-bezier(.2,.8,.2,1),box-shadow 180ms cubic-bezier(.2,.8,.2,1),border-color 120ms; }
 .package-store-card:hover { transform:translateY(-4px); border-color:color-mix(in srgb,var(--primary) 35%,var(--border)); box-shadow:var(--e2); }
 .package-store-card.is-inactive .package-store-cover { filter:saturate(.7); }
-.package-store-cover { position:relative; display:flex; min-height:178px; align-items:flex-start; justify-content:space-between; gap:8px; overflow:hidden; padding:14px; background:linear-gradient(135deg,#16314F,#2F6C9F); color:#fff; }
+.package-store-cover { position:relative; display:flex; min-height:178px; align-items:flex-start; justify-content:space-between; gap:8px; overflow:hidden; padding:14px; background:linear-gradient(135deg,var(--package-tours-start),var(--package-tours-end)); color:#fff; }
 .package-store-cover::after { position:absolute; inset:45% 0 0; background:linear-gradient(transparent,rgba(0,0,0,.6)); content:""; pointer-events:none; }
-.package-store-cover.category-umrah { background:linear-gradient(135deg,#0F3D3E,#1D6B5E); }
-.package-store-cover.category-hajj { background:linear-gradient(135deg,#2B2118,#8A6A2F); }
-.package-store-cover.category-tours { background:linear-gradient(135deg,#16314F,#2F6C9F); }
-.package-store-cover.category-general { background:linear-gradient(135deg,#2A2F38,#B4530F); }
+.package-store-cover.category-umrah { background:linear-gradient(135deg,var(--package-umrah-start),var(--package-umrah-end)); }
+.package-store-cover.category-hajj { background:linear-gradient(135deg,var(--package-hajj-start),var(--package-hajj-end)); }
+.package-store-cover.category-tours { background:linear-gradient(135deg,var(--package-tours-start),var(--package-tours-end)); }
+.package-store-cover.category-general { background:linear-gradient(135deg,var(--package-general-start),var(--package-general-end)); }
 .package-cover-category,.package-cover-seats { position:relative; z-index:1; border:1px solid rgba(255,255,255,.24); border-radius:999px; background:rgba(15,18,22,.3); padding:6px 10px; color:#fff; font-size:12px; font-weight:600; backdrop-filter:blur(12px); }
 .package-cover-seats { margin-left:auto; }
 .package-cover-destination { position:absolute; z-index:1; right:14px; bottom:14px; left:14px; color:#fff; font-size:13px; font-weight:600; }
@@ -5057,3 +5057,29 @@
 .booking-next-action span{color:var(--text-muted);font-size:12px;line-height:1.45}
 .booking-next-action .button{flex:none}
 @media(max-width:767px){.booking-progress-track{grid-template-columns:repeat(3,minmax(0,1fr));row-gap:14px}.booking-next-action{align-items:stretch;flex-direction:column}.booking-next-action .button{width:100%}}
+
+
+/* Shared accessibility and responsive refinements. */
+@layer base {
+  :root { font-optical-sizing: auto; }
+  :focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+  button, input, select, textarea { font: inherit; }
+  body { overflow-x: clip; background-image: radial-gradient(ellipse 55rem 55rem at 95% 0%, color-mix(in srgb,var(--primary) 12%,transparent),transparent 70%), radial-gradient(ellipse 55rem 55rem at 0% 100%, color-mix(in srgb,var(--info-text) 12%,transparent),transparent 70%); background-attachment: fixed; }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { scroll-behavior: auto; animation: none; transition: none; }
+}
+@supports not (backdrop-filter: blur(1px)) {
+  .glass, .sidebar, .topbar, .quick-action-menu, .notifications { background: var(--surface); }
+}
+@media (prefers-reduced-transparency: reduce) {
+  .glass, .sidebar, .topbar, .quick-action-menu, .notifications { background: var(--surface); backdrop-filter: none; }
+}
+@media (pointer: coarse) {
+  button, a, input, select { min-height: 44px; }
+}
+.traveller-document-actions { display: grid; justify-items: start; gap: 12px; }
+.traveller-document-actions .button { min-height: 40px; }
+.booking-name-link { min-height: 44px; }
+.booking-name-link strong { font-size: 15px; font-weight: 700; }
+.booking-name-link .cell-sub { font-size: 12px; }

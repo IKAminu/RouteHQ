@@ -1,4 +1,5 @@
 {
+  "id": "./",
   "name": "RouteHQ",
   "short_name": "RouteHQ",
   "description": "The operating system for travel agencies.",
@@ -10,9 +11,9 @@
   "icons": [
     {
       "src": "app-icon.svg",
-      "sizes": "any",
+      "sizes": "192x192 512x512 any",
       "type": "image/svg+xml",
-      "purpose": "any maskable"
+      "purpose": "any"
     }
   ]
 }

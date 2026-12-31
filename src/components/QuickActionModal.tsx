@@ -226,6 +226,7 @@ export function QuickActionModal({ inline = false }: { inline?: boolean } = {}) 
         <Field label="Transaction reference"><Input name="transactionReference" defaultValue={value('transactionReference')} /></Field>
       </>}
       {action === 'document' && <>
+        <input type="hidden" name="relatedId" value={actionDefaults.relatedId || ''} />
         <Field label="Document name"><Input name="name" defaultValue={value('name')} required /></Field>
         <Field label="Category"><Select name="category" defaultValue={value('category', 'Passport')}><option>Passport</option><option>Visa</option><option>Flight Ticket</option><option>Hotel Voucher</option><option>Payment Receipt</option><option>Invoice</option><option>Other</option></Select></Field>
         <Field label="Related record type"><Select name="relatedType" defaultValue={value('relatedType', 'Booking')}><option>Customer</option><option>Booking</option><option>Traveller</option><option>Payment</option><option>Supplier</option></Select></Field>

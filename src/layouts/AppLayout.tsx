@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { NavLink, Outlet, useNavigate } from 'react-router'
-import { ArrowUpRight, Bell, Boxes, BookOpen, BriefcaseBusiness, CalendarCheck, CheckCircle2, ChevronDown, CircleDollarSign, CreditCard, LayoutDashboard, LoaderCircle, LogOut, Menu, Package, Plus, Settings, ShieldCheck, StickyNote, UserPlus, Users, WalletCards, X } from 'lucide-react'
+import { ArrowUpRight, Bell, Boxes, BookOpen, BriefcaseBusiness, CalendarCheck, CheckCircle2, ChevronDown, CircleDollarSign, CreditCard, LayoutDashboard, LoaderCircle, LogOut, Menu, MoreHorizontal, Package, Plus, Settings, ShieldCheck, StickyNote, UserPlus, Users, WalletCards, X } from 'lucide-react'
 import { supabase } from '@/lib/supabase'
 import { useAppStore } from '@/hooks/useAppStore'
 import { Button, IconButton } from '@/components/ui'
@@ -17,11 +17,12 @@ const primaryQuickActions = [
 ]
 
 const groups = [
-  { label: 'Overview', links: [{ to: '/', label: 'Dashboard', icon: LayoutDashboard }] },
-  { label: 'Customers', links: [{ to: '/leads', label: 'Leads', icon: BriefcaseBusiness }, { to: '/customers', label: 'Customer records', icon: Users }] },
-  { label: 'Travel management', links: [{ to: '/packages', label: 'Packages', icon: Package }, { to: '/products', label: 'Products', icon: Boxes }, { to: '/bookings', label: 'Bookings', icon: BookOpen }, { to: '/travellers', label: 'Travellers & operations', icon: CalendarCheck }] },
-  { label: 'Finance', links: [{ to: '/payments', label: 'Payments & balances', icon: CircleDollarSign }, { to: '/suppliers', label: 'Supplier payments', icon: WalletCards }] },
-  { label: 'Administration', links: [{ to: '/notes', label: 'Notes', icon: StickyNote }, { to: '/settings', label: 'Settings', icon: Settings }] },
+  { label: '', links: [{ to: '/', label: 'Today', icon: LayoutDashboard }] },
+  { label: 'Sales', links: [{ to: '/leads', label: 'Leads', icon: BriefcaseBusiness }, { to: '/customers', label: 'Customers', icon: Users }] },
+  { label: 'Trips', links: [{ to: '/bookings', label: 'Bookings', icon: BookOpen }, { to: '/travellers', label: 'Travellers', icon: CalendarCheck }] },
+  { label: 'Catalogue', links: [{ to: '/packages', label: 'Packages', icon: Package }, { to: '/products', label: 'Products', icon: Boxes }] },
+  { label: 'Finance', links: [{ to: '/payments', label: 'Payments', icon: CircleDollarSign }, { to: '/suppliers', label: 'Suppliers', icon: WalletCards }] },
+  { label: '', links: [{ to: '/notes', label: 'Notes', icon: StickyNote }, { to: '/settings', label: 'Settings', icon: Settings }] },
 ]
 
 export function AppLayout() {
@@ -132,7 +133,7 @@ export function AppLayout() {
     {(saveNotice || undoAvailable) && <div className={`save-toast ${saveError && saveNotice?.includes('Could not') ? 'save-toast-error save-toast-expanded' : ''}`} role={saveError && saveNotice?.includes('Could not') ? 'alert' : 'status'} aria-live="polite">{saveNotice?.includes('Updating') || saveNotice?.includes('Saving') ? <LoaderCircle size={16} className="toast-spinner" /> : saveError && saveNotice?.includes('Could not') ? <X size={16} /> : <CheckCircle2 size={16} />}<div className="save-toast-copy"><strong>{undoAvailable ? 'Records removed' : saveError && saveNotice?.includes('Could not') ? 'Save failed' : saveNotice}</strong>{saveError && saveNotice?.includes('Could not') && <span>Your changes are still here. Retry saving or dismiss this message and continue working.</span>}</div>{undoAvailable && <button type="button" className="save-toast-undo" onClick={undoDelete}>Undo</button>}{saveError && saveNotice?.includes('Could not') && <div className="save-toast-actions"><button type="button" onClick={retrySave}>Retry</button><button type="button" className="save-toast-dismiss" aria-label="Dismiss save notification" onClick={dismissSaveNotice}><X size={14}/></button></div>}</div>}
     <aside className={`sidebar ${menuOpen ? 'sidebar-open' : ''}`}>
       <div className="brand"><img className="brand-logo" src={`${import.meta.env.BASE_URL}brand/routehq-logo.svg`} alt="RouteHQ" /><div className="brand-name"><strong>RouteHQ</strong><span>Travel operations</span></div><IconButton label="Close navigation" className="mobile-close" onClick={() => setMenuOpen(false)}><X size={18} /></IconButton></div>
-      <nav>{groups.map((group) => <div className="nav-group" key={group.label}><p>{group.label}</p>{group.links.map(({ to, label, icon: Icon }) => <NavLink key={to} to={to} viewTransition prefetch="intent" onClick={() => setMenuOpen(false)} className={({ isActive }) => isActive ? 'active' : ''}><Icon size={18} /><span>{label}</span></NavLink>)}</div>)}</nav>
+      <nav>{groups.map((group) => <div className="nav-group" key={group.label}><p>{group.label}</p>{group.links.map(({ to, label, icon: Icon }) => <NavLink key={to} to={to} viewTransition prefetch="intent" onClick={() => setMenuOpen(false)} title={label} aria-label={label} className={({ isActive }) => isActive ? 'active' : ''}><Icon size={18} /><span>{label}</span></NavLink>)}</div>)}</nav>
       <div className={`sidebar-foot ${mode === 'live' ? (isOnline ? 'mode-live' : 'mode-offline') : 'mode-demo'}`}><span className="status-dot" /> <div><strong>{mode === 'live' ? (isOnline ? 'Live' : navigator.onLine ? 'Connection issue' : 'Offline') : 'Demo Mode'}</strong><span>{mode === 'live' ? (isOnline ? 'Connected to server' : navigator.onLine ? 'Server unavailable' : 'No internet connection') : 'Session-only sample records'}</span></div></div>
     </aside>
     {menuOpen && <div className="mobile-overlay" onClick={() => setMenuOpen(false)} />}
@@ -159,7 +160,16 @@ export function AppLayout() {
       </header>
       <main id="main-content" tabIndex={-1}><Outlet /></main>
     </div>
-    <div className={`mobile-quick-actions ${quickActionsOpen ? 'is-open' : ''}`} ref={mobileQuickActionsRef}><div className="mobile-quick-menu" aria-hidden={!quickActionsOpen}>{primaryQuickActions.map(({ type, label, icon: Icon }, index) => <button className={`mobile-quick-option mobile-quick-option-${index + 1}`} key={type} type="button" tabIndex={quickActionsOpen ? 0 : -1} onClick={() => { setAction(type); setQuickActionsOpen(false) }}><Icon size={17} /><span>{label}</span></button>)}</div><button className="mobile-fab" aria-label={quickActionsOpen ? "Close quick actions" : "Open quick actions"} aria-expanded={quickActionsOpen} onClick={() => setQuickActionsOpen((open) => !open)}><Plus size={22} /></button></div>
+    <nav className="mobile-bottom-nav" aria-label="Primary navigation">
+      <NavLink to="/" end aria-label="Today" title="Today" onClick={() => setQuickActionsOpen(false)}><LayoutDashboard size={19}/><span>Today</span></NavLink>
+      <NavLink to="/bookings" aria-label="Bookings" title="Bookings" onClick={() => setQuickActionsOpen(false)}><BookOpen size={19}/><span>Bookings</span></NavLink>
+      <button className="mobile-nav-create" type="button" aria-label={quickActionsOpen ? "Close quick actions" : "Create new"} aria-expanded={quickActionsOpen} onClick={() => setQuickActionsOpen((open) => !open)}><Plus size={23}/></button>
+      <NavLink to="/payments" aria-label="Payments" title="Payments" onClick={() => setQuickActionsOpen(false)}><CircleDollarSign size={19}/><span>Payments</span></NavLink>
+      <button type="button" aria-label="More navigation" title="More" onClick={() => { setMenuOpen(true); setQuickActionsOpen(false) }}><MoreHorizontal size={20}/><span>More</span></button>
+    </nav>
+    <div className={`mobile-quick-actions ${quickActionsOpen ? 'is-open' : ''}`} ref={mobileQuickActionsRef}>
+      <div className="mobile-quick-menu" aria-hidden={!quickActionsOpen}>{primaryQuickActions.map(({ type, label, icon: Icon }, index) => <button className={`mobile-quick-option mobile-quick-option-${index + 1}`} key={type} type="button" tabIndex={quickActionsOpen ? 0 : -1} onClick={() => { setAction(type); setQuickActionsOpen(false) }}><Icon size={17} /><span>{label}</span></button>)}</div>
+    </div>
     <QuickActionModal />
     <LeadConversionModal key={conversionLeadId || 'closed'} />
   </div>

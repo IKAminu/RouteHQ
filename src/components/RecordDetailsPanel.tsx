@@ -27,7 +27,8 @@ export function RecordDetailsPanel({ type, id, title, subtitle, initials, sectio
     if (!type || !id) return
     setEditing({ type, id })
     setAction(type)
-    setInlineEditOpen(true)
+    // All record edits use the shared viewport-managed dialog, not the narrow details drawer.
+    setInlineEditOpen(false)
   }
   return <aside className={`record-details-panel ${inlineEditOpen && canEdit ? 'record-details-editing' : ''}`} aria-label={`${title} details`}>
     <header className="record-details-header">

@@ -4687,3 +4687,18 @@
 @media (prefers-reduced-motion: reduce) {
   :root .button, :root .sidebar, :root .topbar { transition: none; }
 }
+
+
+/* Minimal desktop PWA installation prompt */
+.pwa-prompt-backdrop{position:fixed;inset:0;z-index:10000;display:grid;place-items:center;padding:1.5rem;background:rgb(5 8 13 / 48%);backdrop-filter:blur(5px);-webkit-backdrop-filter:blur(5px)}
+.pwa-prompt{position:relative;width:min(100%,22rem);display:grid;justify-items:center;gap:.85rem;padding:1.65rem;border:1px solid var(--color-line);border-radius:1rem;background:var(--color-surface);color:var(--color-ink);text-align:center;box-shadow:0 1.5rem 4rem rgb(0 0 0 / 22%);animation:pwa-prompt-in .2s ease-out both}
+.pwa-prompt-close{position:absolute;top:.7rem;right:.7rem;display:grid;width:2rem;height:2rem;place-items:center;border:0;border-radius:.5rem;background:transparent;color:var(--color-muted);cursor:pointer}
+.pwa-prompt-close:hover,.pwa-prompt-later:hover{background:var(--color-surface-muted)}
+.pwa-prompt-icon{display:grid;width:2.8rem;height:2.8rem;place-items:center;border-radius:.8rem;background:color-mix(in srgb,var(--color-brand-500) 13%,transparent);color:var(--color-brand-600)}
+.pwa-prompt h2{margin:0;font-size:1.05rem;font-weight:700}
+.pwa-prompt>p{max-width:18rem;margin:0;color:var(--color-muted);font-size:.8rem;line-height:1.55}
+.pwa-prompt .pwa-prompt-install{width:100%;justify-content:center;margin-top:.2rem}
+.pwa-prompt .pwa-prompt-hint{padding:.7rem .8rem;border-radius:.6rem;background:var(--color-canvas);font-size:.72rem}
+.pwa-prompt-later{min-height:2.25rem;border:0;border-radius:.5rem;background:transparent;padding:.4rem .8rem;color:var(--color-muted);font:inherit;font-size:.75rem;cursor:pointer}
+@keyframes pwa-prompt-in{from{opacity:0;transform:translateY(8px) scale(.98)}to{opacity:1;transform:translateY(0) scale(1)}}
+@media(prefers-reduced-motion:reduce){.pwa-prompt{animation:none}}

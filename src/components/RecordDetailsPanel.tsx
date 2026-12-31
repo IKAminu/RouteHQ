@@ -27,7 +27,8 @@ export function RecordDetailsPanel({ type, id, title, subtitle, initials, sectio
     if (!type || !id) return
     setEditing({ type, id })
     setAction(type)
-    setInlineEditOpen(true)
+    // Package editing uses the wider, viewport-managed dialog instead of the narrow details drawer.
+    setInlineEditOpen(type !== 'package')
   }
   return <aside className={`record-details-panel ${inlineEditOpen && canEdit ? 'record-details-editing' : ''}`} aria-label={`${title} details`}>
     <header className="record-details-header">

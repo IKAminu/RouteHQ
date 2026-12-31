@@ -14,6 +14,7 @@ export function PwaInstallPrompt() {
   const [visible, setVisible] = useState(false)
   const [installEvent, setInstallEvent] = useState<InstallPromptEvent | null>(null)
   const [busy, setBusy] = useState(false)
+  const [fallback, setFallback] = useState(false)
 
   useEffect(() => {
     const desktop = window.matchMedia('(min-width: 768px) and (pointer: fine)').matches
@@ -34,6 +35,7 @@ export function PwaInstallPrompt() {
     const onBeforeInstall = (event: Event) => {
       event.preventDefault()
       setInstallEvent(event as InstallPromptEvent)
+      setFallback(false)
     }
     const onInstalled = () => {
       localStorage.setItem(INSTALLED_KEY, 'true')
@@ -42,8 +44,15 @@ export function PwaInstallPrompt() {
 
     window.addEventListener('beforeinstallprompt', onBeforeInstall)
     window.addEventListener('appinstalled', onInstalled)
-    const timer = window.setTimeout(() => setVisible(true), 1100)
 
+    // Register after listening so a browser install event cannot be missed.
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.register('/sw.js').catch(() => {
+        // The install button will explain when the browser cannot offer its prompt.
+      })
+    }
+
+    const timer = window.setTimeout(() => setVisible(true), 1100)
     return () => {
       window.clearTimeout(timer)
       window.removeEventListener('beforeinstallprompt', onBeforeInstall)
@@ -52,7 +61,10 @@ export function PwaInstallPrompt() {
   }, [])
 
   async function install() {
-    if (!installEvent) return
+    if (!installEvent) {
+      setFallback(true)
+      return
+    }
     setBusy(true)
     try {
       await installEvent.prompt()
@@ -62,6 +74,8 @@ export function PwaInstallPrompt() {
         setVisible(false)
       }
       setInstallEvent(null)
+    } catch {
+      setFallback(true)
     } finally {
       setBusy(false)
     }
@@ -80,13 +94,10 @@ export function PwaInstallPrompt() {
         <div className="pwa-prompt-icon"><Download size={20} /></div>
         <h2 id="pwa-prompt-title">Install RouteHQ</h2>
         <p>Keep RouteHQ close. Install it on your computer for a cleaner, app-like experience.</p>
-        {installEvent ? (
-          <button className="button button-primary pwa-prompt-install" type="button" disabled={busy} onClick={install}>
-            {busy ? 'Opening…' : 'Install RouteHQ'}
-          </button>
-        ) : (
-          <p className="pwa-prompt-hint">Use your browser’s install option in the address bar or menu to add RouteHQ to your computer.</p>
-        )}
+        <button className="button button-primary pwa-prompt-install" type="button" disabled={busy} onClick={install}>
+          {busy ? 'Opening…' : 'Install RouteHQ'}
+        </button>
+        {fallback && <p className="pwa-prompt-hint" role="status">Your browser hasn't made its install prompt available yet. Refresh RouteHQ and try again, or use the browser's install option if it appears.</p>}
         <button className="pwa-prompt-later" type="button" onClick={() => setVisible(false)}>Maybe later</button>
       </section>
     </div>

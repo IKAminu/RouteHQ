@@ -6,8 +6,8 @@ type InstallPromptEvent = Event & {
   userChoice: Promise<{ outcome: 'accepted' | 'dismissed'; platform: string }>
 }
 
-const VISIT_KEY = 'routehq:pwa-prompt-visits'
-const SESSION_KEY = 'routehq:pwa-prompt-counted-this-session'
+const VISIT_KEY = 'routehq:pwa-prompt-visits-v2'
+const SESSION_KEY = 'routehq:pwa-prompt-counted-this-session-v2'
 const INSTALLED_KEY = 'routehq:pwa-installed'
 
 export function PwaInstallPrompt() {

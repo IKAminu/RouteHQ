@@ -223,14 +223,6 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
         return names.map((name,travellerIndex)=>({id:id(),name,customerId:imported[index].customerId,bookingId:imported[index].id,nationality:nationalities[travellerIndex]||'Not specified',status:'Not Started' as Traveller['status'],group:undefined,documentsComplete:false,passportExpiry:expiries[travellerIndex]||undefined}))
       })
       if(importedTravellers.length)setTravellers(items=>[...importedTravellers,...items])
-      const reservations = new Map<string, number>()
-      imported.filter(booking => booking.packageId && bookingReservesPlaces(booking.status)).forEach(booking => reservations.set(booking.packageId!, (reservations.get(booking.packageId!) || 0) + booking.partySize))
-      if (reservations.size) setPackages(items => items.map(item => {
-        const reserved = reservations.get(item.id)
-        if (!reserved || item.availability == null) return item
-        const availability = Math.max(0, item.availability - reserved)
-        return { ...item, availability, status:packageAvailabilityStatus(item.status, availability) }
-      }))
     }
     if (type === 'payment') {
       const imported: Payment[] = records.map(values => ({
@@ -290,13 +282,6 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
       const selectedPackage = packages.find((item) => item.id === values.packageId)
       const partySize = Number(values.partySize || 1)
       const status = (values.status || 'Pending Confirmation') as Booking['status']
-      if (selectedPackage && bookingReservesPlaces(status)) {
-        if (selectedPackage.status !== 'Active' || (selectedPackage.availability !== null && selectedPackage.availability < partySize)) return
-        if (selectedPackage.availability !== null) {
-          const availability = selectedPackage.availability - partySize
-          setPackages((items) => items.map((item) => item.id === selectedPackage.id ? { ...item, availability, status: packageAvailabilityStatus(item.status, availability) } : item))
-        }
-      }
       setBookings((items) => [{ id: id(), reference: values.reference || `BKG-${today().slice(0, 4)}-${crypto.randomUUID().slice(0, 8).toUpperCase()}`, customerId: values.customerId, packageId: values.packageId || undefined, packageName: values.packageName, agreedPrice: Number(values.agreedPrice || values.amount), partySize, currency: 'NGN', bookingDate: values.bookingDate || today(), departureDate: values.departureDate, returnDate: values.returnDate, status, departureId:values.departureId || undefined, selectedOptionIds:(values.selectedOptionIds || '').split(',').map(value=>value.trim()).filter(Boolean), travelDetails: { airline:values.airline || undefined, flightNumber:values.flightNumber || undefined, pnr:values.pnr || undefined, departureAirport:values.departureAirport || undefined, arrivalAirport:values.arrivalAirport || undefined, departureTime:values.departureTime || undefined, arrivalTime:values.arrivalTime || undefined, terminal:values.terminal || undefined, ticketNumber:values.ticketNumber || undefined, accommodation:values.accommodation || undefined, additionalServices:values.additionalServices || undefined, instructions:values.instructions || undefined } }, ...items])
     }
     if (type === 'payment') {
@@ -436,10 +421,6 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
         transactionReference: values.transactionReference?.trim() || undefined }
       setPayments((items) => [payment, ...items])
     }
-    if (selectedPackage && bookingReservesPlaces(bookingStatus) && selectedPackage.availability != null) {
-      const availability = selectedPackage.availability - partySize
-      setPackages((items) => items.map((item) => item.id === selectedPackage.id ? { ...item, availability, status: packageAvailabilityStatus(item.status, availability) } : item))
-    }
     if (!existing) setCustomers((items) => [customer, ...items])
     else setCustomers((items) => items.map((item) => item.id === existing.id ? { ...item, name: lead.name, phone: lead.phone, email: lead.email, city: lead.city, nationality: values.nationality?.trim() || item.nationality } : item))
     setBookings((items) => [booking, ...items])
@@ -483,10 +464,6 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
         const delta = willBeReserved - wasReserved
         const linkedPackage = existing.packageId ? packages.find((item) => item.id === existing.packageId) : undefined
         if (linkedPackage && delta > 0 && (linkedPackage.status !== 'Active' || (linkedPackage.availability != null && linkedPackage.availability < delta))) return
-        if (linkedPackage && linkedPackage.availability != null && delta !== 0) {
-          const availability = linkedPackage.availability - delta
-          setPackages((items) => items.map((item) => item.id === linkedPackage.id ? { ...item, availability, status: packageAvailabilityStatus(item.status, availability) } : item))
-        }
         setBookings((items) => items.map((item) => item.id === recordId ? { ...item, packageName: values.packageName, agreedPrice: Number(values.agreedPrice), partySize: nextPartySize, departureDate: values.departureDate, returnDate: values.returnDate, status: nextStatus, departureId:values.departureId || undefined, selectedOptionIds:(values.selectedOptionIds || '').split(',').map(value=>value.trim()).filter(Boolean), travelDetails: { airline:values.airline || undefined, flightNumber:values.flightNumber || undefined, pnr:values.pnr || undefined, departureAirport:values.departureAirport || undefined, arrivalAirport:values.arrivalAirport || undefined, departureTime:values.departureTime || undefined, arrivalTime:values.arrivalTime || undefined, terminal:values.terminal || undefined, ticketNumber:values.ticketNumber || undefined, accommodation:values.accommodation || undefined, additionalServices:values.additionalServices || undefined, instructions:values.instructions || undefined } } : item))
       }
     }

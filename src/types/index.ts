@@ -60,6 +60,17 @@ export interface TravelPackage {
   options?: PackageOption[]
 }
 
+export interface BookingPricingSnapshot {
+  basePricePerTraveller: number
+  addOnsPerTraveller: number
+  calculatedTotal: number
+  agreedTotal: number
+  partySize: number
+  manualOverride: boolean
+  currency: 'NGN'
+  capturedAt: string
+}
+
 export interface Booking {
   id: string
   reference: string
@@ -72,7 +83,7 @@ export interface Booking {
   bookingDate: string
   departureDate: string
   returnDate: string
-  status: 'Enquiry' | 'Pending Confirmation' | 'Confirmed' | 'In Preparation' | 'Ready for Travel' | 'Travelling' | 'Completed' | 'Cancelled'
+  status: 'Draft' | 'Enquiry' | 'Pending Confirmation' | 'Confirmed' | 'In Preparation' | 'Ready for Travel' | 'Travelling' | 'Completed' | 'Cancelled'
   supplier?: string
   travelDetails?: {
     airline?: string
@@ -91,6 +102,7 @@ export interface Booking {
   historical?: boolean
   departureId?: string
   selectedOptionIds?: string[]
+  pricingSnapshot?: BookingPricingSnapshot
 }
 
 export interface Traveller {

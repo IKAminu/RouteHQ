@@ -58,7 +58,7 @@ const confirmedSupplierPaid = (costId: string, payments: SupplierPayment[]) =>
   payments.filter((payment) => payment.supplierCostId === costId && (payment.status || 'Confirmed') === 'Confirmed').reduce((sum, payment) => sum + payment.amount, 0)
 const packageAvailabilityStatus = (status: TravelPackage['status'], availability: number | null): TravelPackage['status'] =>
   availability === null ? status : availability <= 0 && status === 'Active' ? 'Fully Booked' : availability > 0 && status === 'Fully Booked' ? 'Active' : status
-const bookingReservesPlaces = (status: Booking['status']) => !['Enquiry', 'Cancelled'].includes(status)
+const bookingReservesPlaces = (status: Booking['status']) => !['Draft', 'Enquiry', 'Cancelled'].includes(status)
 
 function WorkspaceSkeleton() {
   return <div className="workspace-skeleton" role="status" aria-label="Loading workspace">
@@ -281,8 +281,22 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
     if (type === 'booking') {
       const selectedPackage = packages.find((item) => item.id === values.packageId)
       const partySize = Number(values.partySize || 1)
-      const status = (values.status || 'Pending Confirmation') as Booking['status']
-      setBookings((items) => [{ id: id(), reference: values.reference || `BKG-${today().slice(0, 4)}-${crypto.randomUUID().slice(0, 8).toUpperCase()}`, customerId: values.customerId, packageId: values.packageId || undefined, packageName: values.packageName, agreedPrice: Number(values.agreedPrice || values.amount), partySize, currency: 'NGN', bookingDate: values.bookingDate || today(), departureDate: values.departureDate, returnDate: values.returnDate, status, departureId:values.departureId || undefined, selectedOptionIds:(values.selectedOptionIds || '').split(',').map(value=>value.trim()).filter(Boolean), pricingSnapshot: (() => { const chosenOptions = (values.selectedOptionIds || '').split(',').map(value=>value.trim()).filter(Boolean); const basePrice = selectedPackage?.departures?.find(departure=>departure.id===values.departureId)?.price ?? selectedPackage?.price ?? Number(values.agreedPrice || values.amount); const optionsTotal = (selectedPackage?.options || []).filter(option=>chosenOptions.includes(option.id)).reduce((sum,option)=>sum+option.price,0); const totalPerTraveller = basePrice + optionsTotal; return { basePrice, optionsTotal, totalPerTraveller, partySize, total: totalPerTraveller * partySize, currency:'NGN' as const, capturedAt:new Date().toISOString() } })(), travelDetails: { airline:values.airline || undefined, flightNumber:values.flightNumber || undefined, pnr:values.pnr || undefined, departureAirport:values.departureAirport || undefined, arrivalAirport:values.arrivalAirport || undefined, departureTime:values.departureTime || undefined, arrivalTime:values.arrivalTime || undefined, terminal:values.terminal || undefined, ticketNumber:values.ticketNumber || undefined, accommodation:values.accommodation || undefined, additionalServices:values.additionalServices || undefined, instructions:values.instructions || undefined } }, ...items])
+      const status = (values.status || 'Draft') as Booking['status']
+      const selectedIds = (values.selectedOptionIds || '').split(',').map(value => value.trim()).filter(Boolean)
+      const basePricePerTraveller = selectedPackage?.departures?.find(departure => departure.id === values.departureId)?.price ?? selectedPackage?.price ?? Number(values.agreedPrice || values.amount) / partySize
+      const addOnsPerTraveller = (selectedPackage?.options || []).filter(option => selectedIds.includes(option.id)).reduce((sum, option) => sum + option.price, 0)
+      const calculatedTotal = (basePricePerTraveller + addOnsPerTraveller) * partySize
+      const agreedTotal = Number(values.agreedPrice || values.amount)
+      const bookingId = id()
+      const booking: Booking = { id: bookingId, reference: values.reference || `BKG-${today().slice(0, 4)}-${crypto.randomUUID().slice(0, 8).toUpperCase()}`, customerId: values.customerId, packageId: values.packageId || undefined, packageName: values.packageName, agreedPrice: agreedTotal, partySize, currency: 'NGN', bookingDate: values.bookingDate || today(), departureDate: values.departureDate, returnDate: values.returnDate, status, departureId: values.departureId || undefined, selectedOptionIds: selectedIds, pricingSnapshot: { basePricePerTraveller, addOnsPerTraveller, calculatedTotal, agreedTotal, partySize, manualOverride: Math.abs(agreedTotal - calculatedTotal) > 0.01, currency:'NGN', capturedAt:new Date().toISOString() }, travelDetails: { airline:values.airline || undefined, flightNumber:values.flightNumber || undefined, pnr:values.pnr || undefined, departureAirport:values.departureAirport || undefined, arrivalAirport:values.arrivalAirport || undefined, departureTime:values.departureTime || undefined, arrivalTime:values.arrivalTime || undefined, terminal:values.terminal || undefined, ticketNumber:values.ticketNumber || undefined, accommodation:values.accommodation || undefined, additionalServices:values.additionalServices || undefined, instructions:values.instructions || undefined } }
+      setBookings(items => [booking, ...items])
+      let enteredTravellers: Array<{ name?:string; nationality?:string; group?:string }> = []
+      try { enteredTravellers = values.travellersJson ? JSON.parse(values.travellersJson) : [] } catch { enteredTravellers = [] }
+      const travellerRecords: Traveller[] = Array.from({ length:partySize }, (_, index) => {
+        const entered = enteredTravellers[index]
+        return { id:id(), name:entered?.name?.trim() || `Traveller ${index + 1} (details pending)`, customerId:undefined, bookingId, nationality:entered?.nationality?.trim() || 'Nigerian', status:'Not Started', group:entered?.group?.trim() || undefined, documentsComplete:false, departureId:values.departureId || undefined, selectedOptionIds:selectedIds }
+      })
+      setTravellers(items => [...travellerRecords, ...items])
     }
     if (type === 'payment') {
       const enteredCustomerName = values.customerName?.split(' — ')[0].trim().toLocaleLowerCase()
@@ -459,12 +473,24 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
       if (existing) {
         const nextPartySize = Number(values.partySize || existing.partySize || 1)
         const nextStatus = values.status as Booking['status']
-        const wasReserved = bookingReservesPlaces(existing.status) ? (existing.partySize || 1) : 0
-        const willBeReserved = bookingReservesPlaces(nextStatus) ? nextPartySize : 0
-        const delta = willBeReserved - wasReserved
-        const linkedPackage = existing.packageId ? packages.find((item) => item.id === existing.packageId) : undefined
-        if (linkedPackage && delta > 0 && (linkedPackage.status !== 'Active' || (linkedPackage.availability != null && linkedPackage.availability < delta))) return
-        setBookings((items) => items.map((item) => item.id === recordId ? { ...item, packageName: values.packageName, agreedPrice: Number(values.agreedPrice), partySize: nextPartySize, departureDate: values.departureDate, returnDate: values.returnDate, status: nextStatus, departureId:values.departureId || undefined, selectedOptionIds:(values.selectedOptionIds || '').split(',').map(value=>value.trim()).filter(Boolean), travelDetails: { airline:values.airline || undefined, flightNumber:values.flightNumber || undefined, pnr:values.pnr || undefined, departureAirport:values.departureAirport || undefined, arrivalAirport:values.arrivalAirport || undefined, departureTime:values.departureTime || undefined, arrivalTime:values.arrivalTime || undefined, terminal:values.terminal || undefined, ticketNumber:values.ticketNumber || undefined, accommodation:values.accommodation || undefined, additionalServices:values.additionalServices || undefined, instructions:values.instructions || undefined } } : item))
+        const existingTravellers = travellers.filter(item => item.bookingId === recordId)
+        if (nextPartySize < existingTravellers.length) return
+        const selectedPackage = packages.find(item => item.id === existing.packageId)
+        const selectedIds = (values.selectedOptionIds || '').split(',').map(value => value.trim()).filter(Boolean)
+        const basePricePerTraveller = selectedPackage?.departures?.find(departure => departure.id === values.departureId)?.price ?? selectedPackage?.price ?? Number(values.agreedPrice) / nextPartySize
+        const addOnsPerTraveller = (selectedPackage?.options || []).filter(option => selectedIds.includes(option.id)).reduce((sum, option) => sum + option.price, 0)
+        const agreedTotal = Number(values.agreedPrice)
+        const calculatedTotal = (basePricePerTraveller + addOnsPerTraveller) * nextPartySize
+        const updatedBooking: Booking = { ...existing, packageName: values.packageName, agreedPrice: agreedTotal, partySize: nextPartySize, departureDate: values.departureDate, returnDate: values.returnDate, status: nextStatus, departureId:values.departureId || undefined, selectedOptionIds:selectedIds, pricingSnapshot:{basePricePerTraveller,addOnsPerTraveller,calculatedTotal,agreedTotal,partySize:nextPartySize,manualOverride:Math.abs(agreedTotal-calculatedTotal)>0.01,currency:'NGN',capturedAt:new Date().toISOString()}, travelDetails: { airline:values.airline || undefined, flightNumber:values.flightNumber || undefined, pnr:values.pnr || undefined, departureAirport:values.departureAirport || undefined, arrivalAirport:values.arrivalAirport || undefined, departureTime:values.departureTime || undefined, arrivalTime:values.arrivalTime || undefined, terminal:values.terminal || undefined, ticketNumber:values.ticketNumber || undefined, accommodation:values.accommodation || undefined, additionalServices:values.additionalServices || undefined, instructions:values.instructions || undefined } }
+        setBookings(items => items.map(item => item.id === recordId ? updatedBooking : item))
+        let enteredTravellers: Array<{id?:string;name?:string;nationality?:string;group?:string}> = []
+        try { enteredTravellers = values.travellersJson ? JSON.parse(values.travellersJson) : [] } catch { enteredTravellers = [] }
+        const updatedRows = enteredTravellers.map((row,index) => {
+          const existingTraveller = row.id ? existingTravellers.find(item => item.id === row.id) : existingTravellers[index]
+          if (existingTraveller) return { ...existingTraveller, name:row.name?.trim() || existingTraveller.name, nationality:row.nationality?.trim() || existingTraveller.nationality, group:row.group?.trim() || undefined, departureId:values.departureId || undefined, selectedOptionIds:selectedIds }
+          return { id:id(), name:row.name?.trim() || `Traveller ${index+1} (details pending)`, customerId:undefined, bookingId:recordId, nationality:row.nationality?.trim() || 'Nigerian', status:'Not Started' as Traveller['status'], group:row.group?.trim() || undefined, documentsComplete:false, departureId:values.departureId || undefined, selectedOptionIds:selectedIds }
+        })
+        setTravellers(items => [...updatedRows, ...items.filter(item => item.bookingId !== recordId)])
       }
     }
     if (type === 'payment') setPayments((items) => items.map((item) => item.id === recordId ? { ...item, amount: item.status === 'Pending' ? Number(values.amount) : item.amount, date: values.date, method: values.method as Payment['method'], status: item.status === 'Pending' ? (values.status as Payment['status']) : item.status, transactionReference: values.transactionReference || undefined } : item))

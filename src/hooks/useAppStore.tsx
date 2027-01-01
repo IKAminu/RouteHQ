@@ -322,7 +322,7 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
         const base = booking.pricingSnapshot?.basePricePerTraveller ?? packageItem?.departures?.find(item=>item.id===booking.departureId)?.price ?? packageItem?.price ?? booking.agreedPrice / Math.max(1,booking.partySize)
         const addOns = booking.pricingSnapshot?.addOnsPerTraveller ?? (packageItem?.options || []).filter(option=>(booking.selectedOptionIds || []).includes(option.id)).reduce((sum,option)=>sum+option.price,0)
         const partySize = booking.partySize + 1
-        const agreedPrice = booking.agreedPrice + base + addOns
+        const agreedPrice = booking.agreedPrice * (partySize / Math.max(1, booking.partySize))
         const calculatedTotal = (base + addOns) * partySize
         setBookings(items => items.map(item => item.id === booking.id ? { ...item, partySize, agreedPrice, pricingSnapshot:booking.pricingSnapshot ? { ...booking.pricingSnapshot, partySize, calculatedTotal, agreedTotal:agreedPrice, manualOverride:Math.abs(agreedPrice-calculatedTotal)>0.01, capturedAt:new Date().toISOString() } : undefined } : item))
       }
@@ -417,7 +417,7 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
         const partySize = Math.max(1, booking.partySize - count)
         const base = booking.pricingSnapshot?.basePricePerTraveller ?? packages.find(item=>item.id===booking.packageId)?.price ?? booking.agreedPrice / Math.max(1,booking.partySize)
         const addOns = booking.pricingSnapshot?.addOnsPerTraveller ?? (packages.find(item=>item.id===booking.packageId)?.options || []).filter(option=>(booking.selectedOptionIds || []).includes(option.id)).reduce((sum,option)=>sum+option.price,0)
-        const agreedPrice = Math.max(0, booking.agreedPrice - (base + addOns) * count)
+        const agreedPrice = Math.max(0, booking.agreedPrice * (partySize / Math.max(1, booking.partySize)))
         const calculatedTotal = (base + addOns) * partySize
         return { ...booking, partySize, agreedPrice, pricingSnapshot: booking.pricingSnapshot ? { ...booking.pricingSnapshot, partySize, calculatedTotal, agreedTotal:agreedPrice, manualOverride:Math.abs(agreedPrice-calculatedTotal)>0.01, capturedAt:new Date().toISOString() } : undefined }
       }))

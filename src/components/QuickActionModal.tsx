@@ -31,7 +31,7 @@ export function QuickActionModal({ inline = false }: { inline?: boolean } = {}) 
   const selectedBooking = bookings.find((booking) => booking.id === paymentBookingId)
   const selectedBookingCustomer = selectedBooking ? customers.find((customer) => customer.id === selectedBooking.customerId) : undefined
   const selectedBookingPackage = selectedBooking ? packages.find((item) => item.id === selectedBooking.packageId) : undefined
-  const selectedPackage = packages.find((item) => item.id === bookingPackageId)
+  const selectedPackage = packages.find((item) => item.id === (bookingPackageId || (editing?.type === 'booking' ? bookings.find((booking) => booking.id === editing.id)?.packageId : undefined)))
   const selectedTravellerBooking = bookings.find((booking) => booking.id === travellerBookingId)
   const selectedTravellerOwner = selectedTravellerBooking ? customers.find((customer) => customer.id === selectedTravellerBooking.customerId) : undefined
 
@@ -125,7 +125,24 @@ export function QuickActionModal({ inline = false }: { inline?: boolean } = {}) 
     if (action === 'package' && (!Number.isFinite(Number(values.price)) || Number(values.price) <= 0)) return setError('Package selling price must be a valid number greater than zero.')
     if (action === 'package' && (!Number.isFinite(Number(values.estimatedCost || 0)) || Number(values.estimatedCost || 0) < 0)) return setError('Estimated cost must be a valid amount of zero or more.')
     if (action === 'package' && Number(values.estimatedCost || 0) > Number(values.price)) return setError('Estimated cost cannot exceed the selling price.')
-    if (action === 'package') { try { for (const key of ['departuresJson','optionsJson']) { const parsed = values[key]?.trim() ? JSON.parse(values[key]) : []; if (!Array.isArray(parsed)) throw new Error(); } } catch { return setError('Departures and package options must each be valid JSON arrays. Check the brackets and commas.') } }
+    if (action === 'package') {
+      try {
+        const departures = values.departuresJson?.trim() ? JSON.parse(values.departuresJson) : []
+        const options = values.optionsJson?.trim() ? JSON.parse(values.optionsJson) : []
+        if (!Array.isArray(departures) || !Array.isArray(options)) throw new Error()
+        const departureIds = departures.map((item: { id?: unknown }) => item?.id)
+        const optionIds = options.map((item: { id?: unknown }) => item?.id)
+        if (departureIds.some(id => typeof id !== 'string' || !id.trim()) || new Set(departureIds).size !== departureIds.length) return setError('Every departure needs a unique, non-empty ID.')
+        if (optionIds.some(id => typeof id !== 'string' || !id.trim()) || new Set(optionIds).size !== optionIds.length) return setError('Every package add-on needs a unique, non-empty ID.')
+        if (departures.some((item: { name?: unknown; departureDate?: unknown; returnDate?: unknown; capacity?: unknown; price?: unknown }) => !item.name || typeof item.name !== 'string' || !item.departureDate || !item.returnDate || Date.parse(String(item.returnDate)) <= Date.parse(String(item.departureDate)) || (item.capacity != null && (!Number.isInteger(Number(item.capacity)) || Number(item.capacity) < 0)) || (item.price != null && (!Number.isFinite(Number(item.price)) || Number(item.price) < 0)))) return setError('Check each departure name, date range, capacity and optional price.')
+        if (options.some((item: { name?: unknown; price?: unknown }) => !item.name || typeof item.name !== 'string' || !Number.isFinite(Number(item.price)) || Number(item.price) < 0)) return setError('Every package add-on needs a name and a valid non-negative price.')
+      } catch { return setError('Departures and package options must each be valid JSON arrays. Check the brackets and commas.') }
+    }
+    if (action === 'booking' && values.departureId && selectedPackage && !selectedPackage.departures?.some(departure => departure.id === values.departureId && departure.status !== 'Closed')) return setError('Choose an available departure belonging to this package.')
+    if (action === 'booking' && values.selectedOptionIds?.trim() && selectedPackage) {
+      const ids = values.selectedOptionIds.split(',').map(id => id.trim()).filter(Boolean)
+      if (new Set(ids).size !== ids.length || ids.some(id => !selectedPackage.options?.some(option => option.id === id))) return setError('One or more selected add-on IDs do not belong to this package.')
+    }
     if (action === 'package' && (!Number.isInteger(Number(values.availability)) || Number(values.availability) < 0)) return setError('Available places must be a whole number of zero or more.')
     if (action === 'document') {
       if (!values.relatedReference?.trim()) return setError('Enter the reference or name of the related record.')

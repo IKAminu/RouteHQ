@@ -64,8 +64,6 @@ export function QuickActionModal({ inline = false }: { inline?: boolean } = {}) 
     else if (saveNotice === 'Could not save changes' && saveError) { setAwaitingSave(false); setError(`Save failed: ${saveError}`) }
   }, [inline, awaitingSave, saveNotice, saveError])
 
-  if (!action || (inline ? !inlineEditOpen : inlineEditOpen)) return null
-
   const current = editing?.type === action ? ({
     lead: leads.find((item) => item.id === editing.id),
     customer: customers.find((item) => item.id === editing.id),
@@ -115,6 +113,8 @@ export function QuickActionModal({ inline = false }: { inline?: boolean } = {}) 
     setBookingAgreedPrice(String((base + addOns) * bookingPartySize))
   }, [action, selectedPackage, selectedDepartureId, selectedOptionIds, bookingPartySize, bookingPriceManuallyEdited])
 
+
+  if (!action || (inline ? !inlineEditOpen : inlineEditOpen)) return null
 
   const structuredValue = (key: 'departures' | 'options') => JSON.stringify((current as unknown as Record<string, unknown> | undefined)?.[key] ?? [], null, 2)
   const value = (key: string, fallback = '') => { const record = current as unknown as Record<string, unknown> | undefined; const travel = record?.travelDetails as Record<string, unknown> | undefined; return current && key in current ? String(record?.[key] ?? '') : travel && key in travel ? String(travel[key] ?? '') : (actionDefaults[key] ?? fallback) }

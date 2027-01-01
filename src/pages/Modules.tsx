@@ -551,7 +551,7 @@ function RecordDocuments({ ownerType, ownerId }: { ownerType: 'traveller' | 'pay
 export function TravellersPage() {
   const controls = useFilter()
   const navigate = useNavigate()
-  const { travellers, bookings, customers, documents, setAction, setEditing, setInlineEditOpen, deleteRecords, updateRecord } = useAppStore()
+  const { travellers, bookings, customers, documents, packages, setAction, setEditing, setInlineEditOpen, deleteRecords, updateRecord } = useAppStore()
   const [selectedGroup, setSelectedGroup] = useState<string | null>(null)
   const [selectedTravellerId, setSelectedTravellerId] = useState<string | null>(null)
   const groupRows = useMemo(() => {

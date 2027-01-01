@@ -87,7 +87,7 @@ function bookingFromRow(r: Row): Booking {
     packageName:m.packageName || '', agreedPrice:money(r.total_amount_minor), partySize:Number(r.traveller_count || 1),
     currency:'NGN', bookingDate:dateOnly(r.booking_date), departureDate:dateOnly(r.departure_date),
     returnDate:dateOnly(r.return_date), status:m.uiStatus || statuses[key(r.status)] || 'Enquiry',
-    supplier:m.supplier || undefined, travelDetails:m.travelDetails || {}, historical:Boolean(m.historical), departureId:m.departureId || undefined, selectedOptionIds:Array.isArray(m.selectedOptionIds) ? m.selectedOptionIds : [] }
+    supplier:m.supplier || undefined, travelDetails:m.travelDetails || {}, historical:Boolean(m.historical), departureId:m.departureId || undefined, selectedOptionIds:Array.isArray(m.selectedOptionIds) ? m.selectedOptionIds : [], pricingSnapshot:m.pricingSnapshot || undefined }
 }
 
 function travellerFromRow(r: Row): Traveller {

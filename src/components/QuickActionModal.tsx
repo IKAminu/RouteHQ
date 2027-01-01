@@ -24,6 +24,9 @@ export function QuickActionModal({ inline = false }: { inline?: boolean } = {}) 
   const [bookingPackageId, setBookingPackageId] = useState(actionDefaults.packageId || '')
   const [bookingPackageName, setBookingPackageName] = useState(actionDefaults.packageName || '')
   const [bookingAgreedPrice, setBookingAgreedPrice] = useState(actionDefaults.agreedPrice || '')
+  const [bookingPriceManuallyEdited, setBookingPriceManuallyEdited] = useState(false)
+  const [bookingDepartureDate, setBookingDepartureDate] = useState('')
+  const [bookingReturnDate, setBookingReturnDate] = useState('')
   const [paymentBookingId, setPaymentBookingId] = useState(actionDefaults.bookingId || '')
   const [travellerBookingId, setTravellerBookingId] = useState(actionDefaults.bookingId || '')
   const [travellerCustomerId, setTravellerCustomerId] = useState<string | null>(null)
@@ -38,7 +41,7 @@ export function QuickActionModal({ inline = false }: { inline?: boolean } = {}) 
   const selectedBookingCustomer = selectedBooking ? customers.find((customer) => customer.id === selectedBooking.customerId) : undefined
   const selectedBookingPackage = selectedBooking ? packages.find((item) => item.id === selectedBooking.packageId) : undefined
   const selectedPackage = packages.find((item) => item.id === (bookingPackageId || (editing?.type === 'booking' ? bookings.find((booking) => booking.id === editing.id)?.packageId : undefined)))
-  const selectedTravellerBooking = bookings.find((booking) => booking.id === travellerBookingId)
+  const selectedTravellerBooking = bookings.find((booking) => booking.id === (travellerBookingId || (editing?.type === 'traveller' ? travellers.find(item => item.id === editing.id)?.bookingId : undefined)))
   const selectedTravellerOwner = selectedTravellerBooking ? customers.find((customer) => customer.id === selectedTravellerBooking.customerId) : undefined
 
   useEffect(() => {
@@ -50,6 +53,7 @@ export function QuickActionModal({ inline = false }: { inline?: boolean } = {}) 
     setTravellerCustomerId(actionDefaults.customerId || null)
     setTravellerName(actionDefaults.name || null)
     setPaymentPurposeType('package')
+    setBookingPriceManuallyEdited(false)
   }, [action, actionDefaults])
   const close = () => { setAwaitingSave(false); setInlineEditOpen(false); setAction(null); setEditing(null); setError(''); setPaymentPurposeType('package'); setBookingPackageId(''); setBookingPackageName(''); setBookingAgreedPrice(''); setPaymentBookingId(''); setTravellerBookingId(''); setTravellerCustomerId(null); setTravellerName(null) }
 
@@ -84,6 +88,9 @@ export function QuickActionModal({ inline = false }: { inline?: boolean } = {}) 
       const booking = current as Booking | undefined
       const partySize = booking?.partySize || 1
       setBookingPartySize(partySize)
+      setBookingPriceManuallyEdited(Boolean(booking))
+      setBookingDepartureDate(booking?.departureDate || '')
+      setBookingReturnDate(booking?.returnDate || '')
       setSelectedDepartureId(booking?.departureId || '')
       setSelectedOptionIds(booking?.selectedOptionIds || [])
       const existingTravellers = booking ? travellers.filter(item => item.bookingId === booking.id) : []
@@ -92,6 +99,12 @@ export function QuickActionModal({ inline = false }: { inline?: boolean } = {}) 
         : Array.from({ length:partySize }, () => ({ name:'', nationality:'Nigerian', group:'' })))
     }
   }, [action, editing?.id])
+  useEffect(() => {
+    if (action !== 'booking' || !selectedPackage || bookingPriceManuallyEdited) return
+    const base = selectedPackage.departures?.find(item => item.id === selectedDepartureId)?.price ?? selectedPackage.price
+    const addOns = (selectedPackage.options || []).filter(item => selectedOptionIds.includes(item.id)).reduce((sum,item)=>sum+item.price,0)
+    setBookingAgreedPrice(String((base + addOns) * bookingPartySize))
+  }, [action, selectedPackage, selectedDepartureId, selectedOptionIds, bookingPartySize, bookingPriceManuallyEdited])
 
 
   const structuredValue = (key: 'departures' | 'options') => JSON.stringify((current as unknown as Record<string, unknown> | undefined)?.[key] ?? [], null, 2)
@@ -225,17 +238,17 @@ export function QuickActionModal({ inline = false }: { inline?: boolean } = {}) 
       {action === 'booking' && <>
         {!isEditing && <Field label="Customer"><Select name="customerId" required defaultValue=""><option value="">Select customer</option>{customers.map((customer) => <option key={customer.id} value={customer.id}>{customer.name} · {customer.reference}</option>)}</Select></Field>}
         {isEditing && <Field label="Customer"><Input value={current && 'customerId' in current ? customers.find((customer) => customer.id === current.customerId)?.name || 'Customer unavailable' : 'Customer unavailable'} readOnly /><small>The booking owner is fixed after creation so payment and customer history remain consistent.</small></Field>}
-        {!isEditing && <Field label="Package (optional)"><Select name="packageId" value={bookingPackageId} onChange={(event) => { const nextId = event.target.value; const nextPackage = packages.find((item) => item.id === nextId); setBookingPackageId(nextId); setBookingPackageName(nextPackage?.name || ''); setBookingAgreedPrice(nextPackage ? String(nextPackage.price) : '') }}><option value="">Custom arrangement</option>{packages.filter((item) => item.status === 'Active' && (item.availability == null || item.availability > 0)).map((item) => <option key={item.id} value={item.id}>{item.name} · {money(item.price)} · {item.availability == null ? 'No capacity limit' : `${item.availability} places`}</option>)}</Select></Field>}
+        {!isEditing && <Field label="Package (optional)"><Select name="packageId" value={bookingPackageId} onChange={(event) => { const nextId = event.target.value; const nextPackage = packages.find((item) => item.id === nextId); setBookingPackageId(nextId); setBookingPackageName(nextPackage?.name || ''); setBookingAgreedPrice(nextPackage ? String(nextPackage.price * bookingPartySize) : ''); setBookingPriceManuallyEdited(false); setSelectedDepartureId(''); setSelectedOptionIds([]); setBookingDepartureDate(nextPackage?.departureDate || ''); setBookingReturnDate(nextPackage?.returnDate || '') }}><option value="">Custom arrangement</option>{packages.filter((item) => item.status === 'Active' && (item.availability == null || item.availability > 0)).map((item) => <option key={item.id} value={item.id}>{item.name} · {money(item.price)} · {item.availability == null ? 'No capacity limit' : `${item.availability} places`}</option>)}</Select></Field>}
         <Field label="Package / arrangement name"><Input name="packageName" value={!isEditing && bookingPackageId ? bookingPackageName : value('packageName')} onChange={(event) => setBookingPackageName(event.target.value)} required /></Field>
-        <Field label="Agreed price"><Input name="agreedPrice" type="number" min="1" value={!isEditing && bookingPackageId ? bookingAgreedPrice : value('agreedPrice')} onChange={(event) => setBookingAgreedPrice(event.target.value)} required /></Field>
+        <Field label="Agreed booking total (NGN)" hint="Total for everyone on this booking. Package and add-on prices are calculated per traveller. You can override the calculated total."><Input name="agreedPrice" type="number" min="1" value={!isEditing && bookingPackageId ? bookingAgreedPrice : value('agreedPrice')} onChange={(event) => { setBookingAgreedPrice(event.target.value); setBookingPriceManuallyEdited(true) }} required /></Field>
         {!isEditing && selectedPackage && <p className="info-note">Package details have been filled from the catalogue. The agreed price remains editable if you negotiate a different amount.</p>}
-        <Field label="Number of travellers"><Input name="partySize" type="number" min="1" step="1" value={bookingPartySize} onChange={(event) => { const count = Math.max(1, Math.min(100, Number(event.target.value) || 1)); setBookingPartySize(count); setBookingTravellerRows(rows => Array.from({ length:count }, (_, index) => rows[index] || { name:'', nationality:'Nigerian', group:'' })) }} required /></Field>
-        <Field label="Departure date"><Input name="departureDate" type="date" defaultValue={value('departureDate')} required /></Field>
-        <Field label="Return date"><Input name="returnDate" type="date" defaultValue={value('returnDate')} required /></Field>
-        {selectedPackage?.departures?.length ? <Field label="Package departure"><Select name="departureId" value={selectedDepartureId} onChange={(event) => setSelectedDepartureId(event.target.value)}><option value="">Use custom dates</option>{selectedPackage.departures.filter(departure=>departure.status !== 'Closed').map(departure=><option key={departure.id} value={departure.id}>{departure.name} · {departure.departureDate} · {departure.departureLocation || 'Location TBC'}</option>)}</Select></Field> : null}
+        <Field label="Number of travellers"><Input name="partySize" type="number" min="1" step="1" value={bookingPartySize} onChange={(event) => { const count = Math.max(1, Math.min(100, Number(event.target.value) || 1)); setBookingPartySize(count); setBookingPriceManuallyEdited(false); setBookingTravellerRows(rows => Array.from({ length:count }, (_, index) => rows[index] || { name:'', nationality:'Nigerian', group:'' })) }} required /></Field>
+        <Field label="Departure date"><Input name="departureDate" type="date" value={bookingDepartureDate || value('departureDate')} onChange={event=>setBookingDepartureDate(event.target.value)} required /></Field>
+        <Field label="Return date"><Input name="returnDate" type="date" value={bookingReturnDate || value('returnDate')} onChange={event=>setBookingReturnDate(event.target.value)} required /></Field>
+        {selectedPackage?.departures?.length ? <Field label="Package departure"><Select name="departureId" value={selectedDepartureId} onChange={(event) => { const nextId=event.target.value; const departure=selectedPackage.departures?.find(item=>item.id===nextId); setSelectedDepartureId(nextId); if(departure){setBookingDepartureDate(departure.departureDate);setBookingReturnDate(departure.returnDate)} }}><option value="">Use custom dates</option>{selectedPackage.departures.filter(departure=>departure.status !== 'Closed').map(departure=><option key={departure.id} value={departure.id}>{departure.name} · {departure.departureDate} · {departure.departureLocation || 'Location TBC'}</option>)}</Select></Field> : null}
         {selectedPackage?.options?.length ? <Field label="Package add-ons" hint="Select the services included in this booking. Prices apply per traveller."><div className="booking-option-list">{selectedPackage.options.map(option=><label className="booking-option-row" key={option.id}><input type="checkbox" checked={selectedOptionIds.includes(option.id)} onChange={(event) => setSelectedOptionIds(ids => event.target.checked ? [...ids, option.id] : ids.filter(id => id !== option.id))}/><span><strong>{option.name}</strong><small>{option.description || 'Optional service'}</small></span><b>{money(option.price)} / traveller</b></label>)}</div><input type="hidden" name="selectedOptionIds" value={selectedOptionIds.join(',')} /></Field> : <input type="hidden" name="selectedOptionIds" value="" />}
         <Field label="Travellers on this booking" hint="One booking can contain the full family or group. Add each traveller here, then manage their documents and travel status separately."><div className="booking-traveller-editor">{bookingTravellerRows.map((traveller,index)=><div className="booking-traveller-row" key={traveller.id || index}><strong>Traveller {index+1}</strong><Input aria-label={`Traveller ${index+1} full name`} placeholder="Full name" value={traveller.name} onChange={event=>setBookingTravellerRows(rows=>rows.map((row,i)=>i===index?{...row,name:event.target.value}:row))}/><Input aria-label={`Traveller ${index+1} nationality`} placeholder="Nationality" value={traveller.nationality} onChange={event=>setBookingTravellerRows(rows=>rows.map((row,i)=>i===index?{...row,nationality:event.target.value}:row))}/><Input aria-label={`Traveller ${index+1} group`} placeholder="Group (optional)" value={traveller.group} onChange={event=>setBookingTravellerRows(rows=>rows.map((row,i)=>i===index?{...row,group:event.target.value}:row))}/></div>)}</div><input type="hidden" name="travellersJson" value={JSON.stringify(bookingTravellerRows)} /></Field>
-        <Field label="Status"><Select name="status" defaultValue={value('status', 'Draft')}><option>Draft</option><option>Enquiry</option><option>Pending Confirmation</option><option>Confirmed</option><option>In Preparation</option><option>Ready for Travel</option><option>Travelling</option><option>Completed</option><option>Cancelled</option></Select></Field>
+        <Field label="Status"><Select name="status" defaultValue={value('status', 'Draft')}><option>Draft</option><option>Draft</option><option>Enquiry</option><option>Pending Confirmation</option><option>Confirmed</option><option>In Preparation</option><option>Ready for Travel</option><option>Travelling</option><option>Completed</option><option>Cancelled</option></Select></Field>
       </>}
       {action === 'payment' && <>
         {!isEditing && <>

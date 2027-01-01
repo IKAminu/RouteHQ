@@ -190,6 +190,8 @@ export function QuickActionModal({ inline = false }: { inline?: boolean } = {}) 
         <Field label="Number of travellers"><Input name="partySize" type="number" min="1" step="1" defaultValue={value('partySize', '1')} required /></Field>
         <Field label="Departure date"><Input name="departureDate" type="date" defaultValue={value('departureDate')} required /></Field>
         <Field label="Return date"><Input name="returnDate" type="date" defaultValue={value('returnDate')} required /></Field>
+        {selectedPackage?.departures?.length ? <Field label="Package departure"><Select name="departureId" defaultValue={value('departureId')}><option value="">Choose departure</option>{selectedPackage.departures.filter(departure=>departure.status !== 'Closed').map(departure=><option key={departure.id} value={departure.id}>{departure.name} · {departure.departureDate} · {departure.departureLocation || 'Location TBC'}</option>)}</Select></Field> : null}
+        {selectedPackage?.options?.length ? <Field label="Selected add-on IDs" hint="Enter selected add-on IDs separated by commas."><Input name="selectedOptionIds" defaultValue={value('selectedOptionIds')} placeholder={selectedPackage.options.map(option=>option.id).join(', ')} /></Field> : null}
         <Field label="Status"><Select name="status" defaultValue={value('status', 'Pending Confirmation')}><option>Enquiry</option><option>Pending Confirmation</option><option>Confirmed</option><option>In Preparation</option><option>Ready for Travel</option><option>Travelling</option><option>Completed</option><option>Cancelled</option></Select></Field>
       </>}
       {action === 'payment' && <>

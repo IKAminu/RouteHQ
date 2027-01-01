@@ -89,6 +89,8 @@ export interface Booking {
     instructions?: string
   }
   historical?: boolean
+  departureId?: string
+  selectedOptionIds?: string[]
 }
 
 export interface Traveller {
@@ -101,6 +103,8 @@ export interface Traveller {
   group?: string
   documentsComplete: boolean
   passportExpiry?: string
+  departureId?: string
+  selectedOptionIds?: string[]
 }
 
 export interface Payment {

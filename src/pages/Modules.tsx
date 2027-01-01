@@ -457,8 +457,8 @@ export function BookingsPage() {
   const selectedBooking = bookings.find((item) => item.id === selectedBookingId)
   const bookingTravellers = travellers.filter((item) => item.bookingId === selectedBookingId)
   const bookingPayments = payments.filter((item) => item.bookingId === selectedBookingId)
-  const bookingStages: Booking['status'][] = ['Pending Confirmation', 'Confirmed', 'In Preparation', 'Ready for Travel', 'Travelling', 'Completed']
-  const currentStage = selectedBooking ? (selectedBooking.status === 'Enquiry' ? 0 : bookingStages.indexOf(selectedBooking.status)) : -1
+  const bookingStages: Booking['status'][] = ['Draft', 'Enquiry', 'Pending Confirmation', 'Confirmed', 'In Preparation', 'Ready for Travel', 'Travelling', 'Completed']
+  const currentStage = selectedBooking ? bookingStages.indexOf(selectedBooking.status) : -1
   const nextStage = currentStage >= 0 && currentStage < bookingStages.length - 1 ? bookingStages[currentStage + 1] : null
   const advanceBooking = () => {
     if (!selectedBooking || !nextStage) return
@@ -485,7 +485,7 @@ export function BookingsPage() {
     })
   }
   const rows = bookings.filter((item) => (!controls.filter || item.status === controls.filter) && `${item.reference} ${item.packageName} ${customers.find((c) => c.id === item.customerId)?.name}`.toLowerCase().includes(controls.query.toLowerCase()))
-  return <Module title="Bookings" description="Commercial travel arrangements connecting customers, travellers and payments." actionLabel="Create booking" actionType="booking" recordType="booking" importKinds={["booking"]} records={rows} options={['Pending Confirmation', 'Confirmed', 'In Preparation', 'Ready for Travel', 'Travelling', 'Completed']} {...controls} detailsPanel={selectedBooking ? <RecordDetailsPanel type="booking" id={selectedBooking.id} title={selectedBooking.packageName || selectedBooking.reference} subtitle={selectedBooking.reference} sections={[
+  return <Module title="Bookings" description="Commercial travel arrangements connecting customers, travellers and payments." actionLabel="Create booking" actionType="booking" recordType="booking" importKinds={["booking"]} records={rows} options={['Draft', 'Enquiry', 'Pending Confirmation', 'Confirmed', 'In Preparation', 'Ready for Travel', 'Travelling', 'Completed', 'Cancelled']} {...controls} detailsPanel={selectedBooking ? <RecordDetailsPanel type="booking" id={selectedBooking.id} title={selectedBooking.packageName || selectedBooking.reference} subtitle={selectedBooking.reference} sections={[
     { title: 'Booking overview', items: [{ label: 'Customer', value: customers.find((item) => item.id === selectedBooking.customerId)?.name || 'Customer unavailable' }, { label: 'Status', value: <Badge>{selectedBooking.status}</Badge> }, { label: 'Booking date', value: shortDate(selectedBooking.bookingDate) }, { label: 'Supplier', value: selectedBooking.supplier }] },
     { title: 'Travel dates', items: [{ label: 'Departure', value: shortDate(selectedBooking.departureDate) }, { label: 'Return', value: shortDate(selectedBooking.returnDate) }, { label: 'Travellers', value: selectedBooking.partySize }] },
     { title: 'Package selections', items: [{ label: 'Selected departure', value: packages.find(item => item.id === selectedBooking.packageId)?.departures?.find(departure => departure.id === selectedBooking.departureId)?.name || 'Standard / custom dates' }, { label: 'Selected add-ons', value: (packages.find(item => item.id === selectedBooking.packageId)?.options || []).filter(option => selectedBooking.selectedOptionIds?.includes(option.id)).map(option => `${option.name} (${money(option.price)})`).join(', ') || 'None' }] },

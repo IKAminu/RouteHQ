@@ -77,7 +77,7 @@ function packageFromRow(r: Row): TravelPackage {
     departureDate:dateOnly(r.departure_date) || undefined, returnDate:dateOnly(r.return_date) || undefined, sourceAgent:r.supplier_name || undefined,
     notes:r.notes || undefined, duration:r.duration_days ? `${r.duration_days} days` : (m.duration || ''),
     price:money(r.price_minor), estimatedCost:m.estimatedCostMinor == null ? null : money(m.estimatedCostMinor),
-    currency:'NGN', availability:r.capacity == null ? null : Number(r.capacity), status:statuses[key(r.status)] || 'Draft' }
+    currency:'NGN', availability:r.capacity == null ? null : Number(r.capacity), status:statuses[key(r.status)] || 'Draft', departures:Array.isArray(m.departures) ? m.departures : [], options:Array.isArray(m.options) ? m.options : [] }
 }
 
 function bookingFromRow(r: Row): Booking {
@@ -193,7 +193,7 @@ async function saveStore(data: StoreData, previous?: StoreData) {
       departure_location:r.departureLocation || null, departure_date:r.departureDate || null, return_date:r.returnDate || null,
       duration_days:Number.isFinite(days) ? days : null, capacity:r.availability, price_minor:minor(r.price), currency_code:r.currency,
       status, supplier_name:r.sourceAgent || null, notes:r.notes || null,
-      metadata:{ destination:r.destination, duration:r.duration, estimatedCostMinor:r.estimatedCost == null ? null : minor(r.estimatedCost) } }
+      metadata:{ destination:r.destination, duration:r.duration, estimatedCostMinor:r.estimatedCost == null ? null : minor(r.estimatedCost), departures:r.departures || [], options:r.options || [] } }
   })
   const bookingRows = changedRecords(data.bookings, previous?.bookings).map(r => {
     const status = ({ Enquiry:'enquiry', 'Pending Confirmation':'reserved', 'In Preparation':'reserved', Confirmed:'confirmed',

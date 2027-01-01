@@ -69,6 +69,7 @@ export function QuickActionModal({ inline = false }: { inline?: boolean } = {}) 
   const isEditing = Boolean(current)
 
 
+  const structuredValue = (key: 'departures' | 'options') => JSON.stringify((current as unknown as Record<string, unknown> | undefined)?.[key] ?? [], null, 2)
   const value = (key: string, fallback = '') => { const record = current as unknown as Record<string, unknown> | undefined; const travel = record?.travelDetails as Record<string, unknown> | undefined; return current && key in current ? String(record?.[key] ?? '') : travel && key in travel ? String(travel[key] ?? '') : (actionDefaults[key] ?? fallback) }
 
   const submit = (event: FormEvent<HTMLFormElement>) => {
@@ -124,6 +125,7 @@ export function QuickActionModal({ inline = false }: { inline?: boolean } = {}) 
     if (action === 'package' && (!Number.isFinite(Number(values.price)) || Number(values.price) <= 0)) return setError('Package selling price must be a valid number greater than zero.')
     if (action === 'package' && (!Number.isFinite(Number(values.estimatedCost || 0)) || Number(values.estimatedCost || 0) < 0)) return setError('Estimated cost must be a valid amount of zero or more.')
     if (action === 'package' && Number(values.estimatedCost || 0) > Number(values.price)) return setError('Estimated cost cannot exceed the selling price.')
+    if (action === 'package') { try { for (const key of ['departuresJson','optionsJson']) { const parsed = values[key]?.trim() ? JSON.parse(values[key]) : []; if (!Array.isArray(parsed)) throw new Error(); } } catch { return setError('Departures and package options must each be valid JSON arrays. Check the brackets and commas.') } }
     if (action === 'package' && (!Number.isInteger(Number(values.availability)) || Number(values.availability) < 0)) return setError('Available places must be a whole number of zero or more.')
     if (action === 'document') {
       if (!values.relatedReference?.trim()) return setError('Enter the reference or name of the related record.')
@@ -263,6 +265,8 @@ export function QuickActionModal({ inline = false }: { inline?: boolean } = {}) 
         <Field label="Available places" hint="Leave blank if the confirmed capacity is not yet known."><Input name="availability" type="number" min="0" defaultValue={value('availability')} /></Field>
         <Field label="Status"><Select name="status" defaultValue={value('status', 'Draft')}><option>Draft</option><option>Active</option><option>Fully Booked</option><option>Unavailable</option><option>Archived</option></Select></Field>
         <Field label="Package notes" hint="Optional operational details that do not fit the structured fields, such as special requirements, transport, hotel arrangements, inclusions or exclusions."><textarea className="input" name="notes" rows={4} defaultValue={value('notes')} placeholder="Add any other package details..." /></Field>
+        <Field label="Departure options (JSON)" hint='Each item: {"id":"dep-1","name":"January departure","departureDate":"2027-01-10","returnDate":"2027-01-20","departureLocation":"Abuja","capacity":30,"price":2500000,"status":"Open"}. Use [] when none.'><textarea className="input" name="departuresJson" rows={5} defaultValue={structuredValue('departures')} /></Field>
+        <Field label="Optional package add-ons (JSON)" hint='Each item: {"id":"opt-1","name":"Visa processing","description":"Standard visa","price":150000,"required":false}. Use [] when none.'><textarea className="input" name="optionsJson" rows={5} defaultValue={structuredValue('options')} /></Field>
       </>}
       {action === 'traveller' && <>
         {!isEditing && <Field label="Booking"><Select name="bookingId" required value={travellerBookingId} onChange={(event) => { const nextBookingId = event.target.value; const nextBooking = bookings.find((booking) => booking.id === nextBookingId); const owner = customers.find((customer) => customer.id === nextBooking?.customerId); setTravellerBookingId(nextBookingId); setTravellerCustomerId(owner?.id || null); setTravellerName(owner?.name || null) }}><option value="">Select booking</option>{bookings.filter((booking) => booking.status !== 'Cancelled').map((booking) => <option key={booking.id} value={booking.id}>{booking.reference} · {customers.find((customer) => customer.id === booking.customerId)?.name} · {booking.packageName}</option>)}</Select></Field>}

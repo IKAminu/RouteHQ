@@ -523,7 +523,7 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
         try { enteredTravellers = values.travellersJson ? JSON.parse(values.travellersJson) : [] } catch { enteredTravellers = [] }
         const updatedRows = enteredTravellers.map((row,index) => {
           const existingTraveller = row.id ? existingTravellers.find(item => item.id === row.id) : existingTravellers[index]
-          if (existingTraveller) return { ...existingTraveller, name:row.name?.trim() || existingTraveller.name, nationality:row.nationality?.trim() || existingTraveller.nationality, group:row.group?.trim() || undefined, departureId:values.departureId || undefined, selectedOptionIds:selectedIds }
+          if (existingTraveller) return { ...existingTraveller, name:row.name?.trim() || existingTraveller.name, nationality:row.nationality?.trim() || existingTraveller.nationality, group:row.group?.trim() || undefined, departureId:existingTraveller.departureId || values.departureId || undefined, selectedOptionIds:existingTraveller.selectedOptionIds?.length ? existingTraveller.selectedOptionIds : selectedIds }
           return { id:id(), name:row.name?.trim() || `Traveller ${index+1} (details pending)`, customerId:undefined, bookingId:recordId, nationality:row.nationality?.trim() || 'Nigerian', status:'Not Started' as Traveller['status'], group:row.group?.trim() || undefined, documentsComplete:false, departureId:values.departureId || undefined, selectedOptionIds:selectedIds }
         })
         setTravellers(items => [...updatedRows, ...items.filter(item => item.bookingId !== recordId)])

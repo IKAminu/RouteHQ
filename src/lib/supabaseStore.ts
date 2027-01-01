@@ -235,7 +235,18 @@ async function saveStore(data: StoreData, previous?: StoreData) {
   // Uploaded documents are managed by the dedicated private Storage upload flow.
   await saveRows('leads',leadRows)
   await saveRows('customers',customerRows)
-  await saveRows('packages',packageRows)
+  const previousPackages = new Map((previous?.packages || []).map(item => [item.id, item]))
+  const newPackageRows = packageRows.filter(row => !previousPackages.has(row.id))
+  const existingPackageRows = packageRows.filter(row => previousPackages.has(row.id))
+  await saveRows('packages',newPackageRows)
+  for (const row of existingPackageRows) {
+    const prior = previousPackages.get(row.id)
+    if (prior && prior.availability !== data.packages.find(item => item.id === row.id)?.availability) {
+      const { error } = await client().rpc('set_routehq_package_capacity', { _package_id: row.id, _capacity: data.packages.find(item => item.id === row.id)?.availability ?? null })
+      if (error) throw error
+    }
+  }
+  await saveRows('packages',existingPackageRows.map(({ capacity, ...row }) => row))
   await saveRows('bookings',bookingRows)
   await saveRows('travellers',travellerRows)
   await saveRows('supplier_costs',supplierCostRows)

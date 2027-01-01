@@ -9,7 +9,7 @@ import type { Booking, Customer, Lead, Payment, DocumentRecord, QuickActionType,
 
 type DeletableRecordType = 'lead' | 'customer' | 'package' | 'booking' | 'traveller' | 'supplier-cost' | 'document'
 type DeletableRecord = Lead | Customer | TravelPackage | Booking | Traveller | SupplierCost | DocumentRecord
-type PendingDelete = { type: DeletableRecordType; ids: string[]; records: DeletableRecord[]; timer: number }
+type PendingDelete = { type: DeletableRecordType; ids: string[]; records: DeletableRecord[]; relatedBookings?: Booking[]; timer: number }
 
 type AppStore = {
   mode: AppMode
@@ -312,7 +312,21 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
         setPayments((items) => [{ id: id(), reference: values.reference || reference('PAY'), bookingId: selectedBooking?.id, customerId: customer!.id, packageId: values.purposeType === 'package' ? values.packageId || undefined : undefined, purpose: values.purposeType === 'package' ? (selectedBooking?.packageName || packages.find((item) => item.id === values.packageId)?.name || 'Package payment') : values.customPurpose.trim(), amount: Number(values.amount), date: values.date, method: values.method as Payment['method'], status: (values.status || 'Confirmed') as Payment['status'], transactionReference: values.transactionReference || undefined }, ...items])
       }
     }
-    if (type === 'traveller') { const linkedCustomer = customers.find((customer) => customer.id === values.customerId); setTravellers((items) => [{ id: id(), name: values.name?.trim() || linkedCustomer?.name || 'Unnamed traveller', customerId: linkedCustomer?.id, bookingId: values.bookingId, nationality: values.nationality || linkedCustomer?.nationality || 'Nigerian', passportExpiry: values.passportExpiry || undefined, status: (values.status || 'Not Started') as Traveller['status'], group: values.group?.trim() || undefined, documentsComplete: values.documentsComplete === 'true', departureId:values.departureId || undefined, selectedOptionIds:(values.selectedOptionIds || '').split(',').map(value=>value.trim()).filter(Boolean) }, ...items]) }
+    if (type === 'traveller') {
+      const linkedCustomer = customers.find((customer) => customer.id === values.customerId)
+      const booking = bookings.find(item => item.id === values.bookingId)
+      const travellerOptions = (values.selectedOptionIds || '').split(',').map(value=>value.trim()).filter(Boolean)
+      setTravellers(items => [{ id:id(), name:values.name?.trim() || linkedCustomer?.name || 'Unnamed traveller', customerId:linkedCustomer?.id, bookingId:values.bookingId, nationality:values.nationality || linkedCustomer?.nationality || 'Nigerian', passportExpiry:values.passportExpiry || undefined, status:(values.status || 'Not Started') as Traveller['status'], group:values.group?.trim() || undefined, documentsComplete:values.documentsComplete === 'true', departureId:values.departureId || booking?.departureId, selectedOptionIds:travellerOptions.length ? travellerOptions : booking?.selectedOptionIds || [] }, ...items])
+      if (booking) {
+        const packageItem = packages.find(item => item.id === booking.packageId)
+        const base = booking.pricingSnapshot?.basePricePerTraveller ?? packageItem?.departures?.find(item=>item.id===booking.departureId)?.price ?? packageItem?.price ?? booking.agreedPrice / Math.max(1,booking.partySize)
+        const addOns = booking.pricingSnapshot?.addOnsPerTraveller ?? (packageItem?.options || []).filter(option=>(booking.selectedOptionIds || []).includes(option.id)).reduce((sum,option)=>sum+option.price,0)
+        const partySize = booking.partySize + 1
+        const agreedPrice = booking.agreedPrice + base + addOns
+        const calculatedTotal = (base + addOns) * partySize
+        setBookings(items => items.map(item => item.id === booking.id ? { ...item, partySize, agreedPrice, pricingSnapshot:booking.pricingSnapshot ? { ...booking.pricingSnapshot, partySize, calculatedTotal, agreedTotal:agreedPrice, manualOverride:Math.abs(agreedPrice-calculatedTotal)>0.01, capturedAt:new Date().toISOString() } : undefined } : item))
+      }
+    }
     setAction(null)
   }
 
@@ -324,6 +338,7 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
     if (type === 'package') setPackages((items) => [...records as TravelPackage[], ...items.filter((item) => !ids.includes(item.id))])
     if (type === 'booking') setBookings((items) => [...records as Booking[], ...items.filter((item) => !ids.includes(item.id))])
     if (type === 'traveller') setTravellers((items) => [...records as Traveller[], ...items.filter((item) => !ids.includes(item.id))])
+    if (pending.relatedBookings?.length) setBookings(items => pending.relatedBookings!.reduce((next,booking) => next.some(item=>item.id===booking.id)?next.map(item=>item.id===booking.id?booking:item):[booking,...next],items))
     if (type === 'supplier-cost') setSupplierCosts((items) => [...records as SupplierCost[], ...items.filter((item) => !ids.includes(item.id))])
     if (type === 'document') setDocuments((items) => [...records as DocumentRecord[], ...items.filter((item) => !ids.includes(item.id))])
   }
@@ -337,6 +352,7 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
     try {
       {
         const tableByType: Record<DeletableRecordType, string> = { lead: 'leads', customer: 'customers', package: 'packages', booking: 'bookings', traveller: 'travellers', 'supplier-cost': 'supplier_costs', document: 'documents' }
+        await saveQueue.current.catch(() => undefined)
         saveQueue.current = saveQueue.current.catch(() => undefined).then(() => deleteLiveRecords(tableByType[pending.type], pending.ids))
         await saveQueue.current
       }
@@ -368,9 +384,11 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
       customer: ids.some((recordId) => bookings.some((item) => item.customerId === recordId) || payments.some((item) => item.customerId === recordId) || travellers.some((item) => item.customerId === recordId)),
       package: ids.some((recordId) => bookings.some((item) => item.packageId === recordId) || payments.some((item) => item.packageId === recordId)),
       booking: ids.some((recordId) => travellers.some((item) => item.bookingId === recordId) || payments.some((item) => item.bookingId === recordId) || supplierCosts.some((item) => item.bookingId === recordId)),
+      traveller: ids.some(recordId => documents.some(item => item.relatedType === 'Traveller' && item.relatedId === recordId)),
       'supplier-cost': ids.some((recordId) => supplierPayments.some((item) => item.supplierCostId === recordId)),
     }
     if (dependencies[type]) throw new Error('Some selected records have linked records. Remove or reassign those links first. Booking and financial history is protected.')
+    if (type === 'traveller') { const selected = travellers.filter(item => ids.includes(item.id)); const counts = new Map<string,number>(); selected.forEach(item=>counts.set(item.bookingId,(counts.get(item.bookingId)||0)+1)); for (const [bookingId,count] of counts) { const booking=bookings.find(item=>item.id===bookingId); if (booking && count >= booking.partySize) throw new Error('A booking must retain at least one traveller. Cancel or delete the booking instead of deleting its entire travelling party.') } }
     if (pendingDeleteRef.current) await finalizePendingDelete()
     const recordsByType: Record<DeletableRecordType, DeletableRecord[]> = {
       lead: leads.filter((item) => ids.includes(item.id)),
@@ -382,15 +400,31 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
       document: documents.filter((item) => ids.includes(item.id)),
     }
     const records = recordsByType[type]
+    const relatedBookings = type === 'traveller' ? bookings.filter(booking => records.some(record => (record as Traveller).bookingId === booking.id)) : []
     if (!records.length) return
     if (type === 'lead') setLeads((items) => items.filter((item) => !ids.includes(item.id)))
     if (type === 'customer') setCustomers((items) => items.filter((item) => !ids.includes(item.id)))
     if (type === 'package') setPackages((items) => items.filter((item) => !ids.includes(item.id)))
     if (type === 'booking') setBookings((items) => items.filter((item) => !ids.includes(item.id)))
-    if (type === 'traveller') setTravellers((items) => items.filter((item) => !ids.includes(item.id)))
+    if (type === 'traveller') {
+      const removed = records as Traveller[]
+      const counts = new Map<string,number>()
+      removed.forEach(item => counts.set(item.bookingId,(counts.get(item.bookingId)||0)+1))
+      setTravellers(items => items.filter(item => !ids.includes(item.id)))
+      setBookings(items => items.map(booking => {
+        const count = counts.get(booking.id) || 0
+        if (!count) return booking
+        const partySize = Math.max(1, booking.partySize - count)
+        const base = booking.pricingSnapshot?.basePricePerTraveller ?? packages.find(item=>item.id===booking.packageId)?.price ?? booking.agreedPrice / Math.max(1,booking.partySize)
+        const addOns = booking.pricingSnapshot?.addOnsPerTraveller ?? (packages.find(item=>item.id===booking.packageId)?.options || []).filter(option=>(booking.selectedOptionIds || []).includes(option.id)).reduce((sum,option)=>sum+option.price,0)
+        const agreedPrice = Math.max(0, booking.agreedPrice - (base + addOns) * count)
+        const calculatedTotal = (base + addOns) * partySize
+        return { ...booking, partySize, agreedPrice, pricingSnapshot: booking.pricingSnapshot ? { ...booking.pricingSnapshot, partySize, calculatedTotal, agreedTotal:agreedPrice, manualOverride:Math.abs(agreedPrice-calculatedTotal)>0.01, capturedAt:new Date().toISOString() } : undefined }
+      }))
+    }
     if (type === 'supplier-cost') setSupplierCosts((items) => items.filter((item) => !ids.includes(item.id)))
     if (type === 'document') setDocuments((items) => items.filter((item) => !ids.includes(item.id)))
-    const pending: PendingDelete = { type, ids, records, timer: 0 }
+    const pending: PendingDelete = { type, ids, records, relatedBookings, timer: 0 }
     pending.timer = window.setTimeout(() => { void finalizePendingDelete() }, 7000)
     pendingDeleteRef.current = pending
     setUndoAvailable(true)
@@ -439,6 +473,7 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
     if (!existing) setCustomers((items) => [customer, ...items])
     else setCustomers((items) => items.map((item) => item.id === existing.id ? { ...item, name: lead.name, phone: lead.phone, email: lead.email, city: lead.city, nationality: values.nationality?.trim() || item.nationality } : item))
     setBookings((items) => [booking, ...items])
+    setTravellers(items => [...Array.from({length:partySize},(_,index)=>({id:id(),name:`Traveller ${index+1} (details pending)`,bookingId,nationality:'Nigerian',status:'Not Started' as Traveller['status'],documentsComplete:false,departureId:undefined,selectedOptionIds:[]})),...items])
     setLeads((items) => items.map((item) => item.id === leadId ? lead : item))
     setConversionLeadId(null)
     showNotice('Lead converted and booking created')

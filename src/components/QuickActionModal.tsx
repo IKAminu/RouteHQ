@@ -36,6 +36,7 @@ export function QuickActionModal({ inline = false }: { inline?: boolean } = {}) 
   const [bookingPartySize, setBookingPartySize] = useState(1)
   const [selectedDepartureId, setSelectedDepartureId] = useState('')
   const [selectedOptionIds, setSelectedOptionIds] = useState<string[]>([])
+  const [travellerOptionIds, setTravellerOptionIds] = useState<string[]>([])
   const [bookingTravellerRows, setBookingTravellerRows] = useState<Array<{ id?: string; name: string; nationality: string; group: string }>>([])
   const selectedBooking = bookings.find((booking) => booking.id === paymentBookingId)
   const selectedBookingCustomer = selectedBooking ? customers.find((customer) => customer.id === selectedBooking.customerId) : undefined
@@ -93,6 +94,7 @@ export function QuickActionModal({ inline = false }: { inline?: boolean } = {}) 
       setBookingReturnDate(booking?.returnDate || '')
       setSelectedDepartureId(booking?.departureId || '')
       setSelectedOptionIds(booking?.selectedOptionIds || [])
+      setTravellerOptionIds(booking ? travellers.find(item => item.id === editing?.id)?.selectedOptionIds || booking.selectedOptionIds || [] : [])
       const existingTravellers = booking ? travellers.filter(item => item.bookingId === booking.id) : []
       setBookingTravellerRows(existingTravellers.length
         ? existingTravellers.map(item => ({ id:item.id, name:item.name, nationality:item.nationality || 'Nigerian', group:item.group || '' }))
@@ -335,7 +337,7 @@ export function QuickActionModal({ inline = false }: { inline?: boolean } = {}) 
         <Field label="Passport expiry (optional)" hint="Used to flag passports that may expire before travel."><Input name="passportExpiry" type="date" defaultValue={value('passportExpiry')} /></Field>
         <Field label="Document readiness"><Select name="documentsComplete" defaultValue={value('documentsComplete', 'false')}><option value="false">Documents incomplete / pending</option><option value="true">Documents complete</option></Select></Field>
         {selectedTravellerBooking?.packageId && packages.find(item=>item.id===selectedTravellerBooking.packageId)?.departures?.length ? <Field label="Assigned departure"><Select name="departureId" defaultValue={value('departureId', selectedTravellerBooking.departureId || '')}><option value="">Use booking departure</option>{packages.find(item=>item.id===selectedTravellerBooking.packageId)?.departures?.map(departure=><option key={departure.id} value={departure.id}>{departure.name} · {departure.departureDate}</option>)}</Select></Field> : <input type="hidden" name="departureId" value={selectedTravellerBooking?.departureId || ''}/>}
-        {selectedTravellerBooking?.packageId && packages.find(item=>item.id===selectedTravellerBooking.packageId)?.options?.length ? <Field label="Traveller add-ons" hint="Leave unchanged if this traveller receives the booking's standard add-ons."><Select name="selectedOptionIds" defaultValue={value('selectedOptionIds', selectedTravellerBooking.selectedOptionIds?.join(',') || '')}><option value="">Use booking add-ons</option>{packages.find(item=>item.id===selectedTravellerBooking.packageId)?.options?.map(option=><option key={option.id} value={option.id}>{option.name}</option>)}</Select></Field> : <input type="hidden" name="selectedOptionIds" value={selectedTravellerBooking?.selectedOptionIds?.join(',') || ''}/>}
+        {selectedTravellerBooking?.packageId && packages.find(item=>item.id===selectedTravellerBooking.packageId)?.options?.length ? <Field label="Traveller add-ons" hint="Select any individual add-ons that differ from the booking's default selection."><div className="booking-option-list">{packages.find(item=>item.id===selectedTravellerBooking.packageId)?.options?.map(option=><label className="booking-option-row" key={option.id}><input type="checkbox" checked={travellerOptionIds.includes(option.id)} onChange={event=>setTravellerOptionIds(ids=>event.target.checked?[...ids,option.id]:ids.filter(id=>id!==option.id))}/><span><strong>{option.name}</strong><small>{option.description || 'Optional service'}</small></span><b>{money(option.price)}</b></label>)}</div><input type="hidden" name="selectedOptionIds" value={travellerOptionIds.join(',')}/></Field> : <input type="hidden" name="selectedOptionIds" value={value('selectedOptionIds', selectedTravellerBooking?.selectedOptionIds?.join(',') || '')}/>} 
         <Field label="Travel status"><Select name="status" defaultValue={value('status', 'Not Started')}><option>Not Started</option><option>Documents Pending</option><option>Documents Complete</option><option>Ready for Travel</option><option>Departed</option><option>Abroad</option><option>Returned</option></Select></Field>
       </>}
       {error && <p className="form-error" role="alert">{error}</p>}

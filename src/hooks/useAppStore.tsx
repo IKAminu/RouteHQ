@@ -220,7 +220,8 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
         const names=(values.travellerNames||'').split(/[;,|]+/).map(value=>value.trim()).filter(Boolean)
         const nationalities=(values.travellerNationalities||'').split(/[;,|]+/).map(value=>value.trim())
         const expiries=(values.travellerPassportExpiry||'').split(/[;,|]+/).map(value=>value.trim())
-        return names.map((name,travellerIndex)=>({id:id(),name,customerId:imported[index].customerId,bookingId:imported[index].id,nationality:nationalities[travellerIndex]||'Not specified',status:'Not Started' as Traveller['status'],group:undefined,documentsComplete:false,passportExpiry:expiries[travellerIndex]||undefined}))
+        const count=Math.max(imported[index].partySize,names.length)
+        return Array.from({length:count},(_,travellerIndex)=>({id:id(),name:names[travellerIndex]||`Traveller ${travellerIndex+1} (details pending)`,customerId:undefined,bookingId:imported[index].id,nationality:nationalities[travellerIndex]||'Nigerian',status:'Not Started' as Traveller['status'],group:undefined,documentsComplete:false,passportExpiry:expiries[travellerIndex]||undefined}))
       })
       if(importedTravellers.length)setTravellers(items=>[...importedTravellers,...items])
     }

@@ -94,13 +94,20 @@ export function QuickActionModal({ inline = false }: { inline?: boolean } = {}) 
       setBookingReturnDate(booking?.returnDate || '')
       setSelectedDepartureId(booking?.departureId || '')
       setSelectedOptionIds(booking?.selectedOptionIds || [])
-      setTravellerOptionIds(booking ? travellers.find(item => item.id === editing?.id)?.selectedOptionIds || booking.selectedOptionIds || [] : [])
+      setTravellerOptionIds([])
       const existingTravellers = booking ? travellers.filter(item => item.bookingId === booking.id) : []
       setBookingTravellerRows(existingTravellers.length
         ? existingTravellers.map(item => ({ id:item.id, name:item.name, nationality:item.nationality || 'Nigerian', group:item.group || '' }))
         : Array.from({ length:partySize }, () => ({ name:'', nationality:'Nigerian', group:'' })))
     }
   }, [action, editing?.id])
+  useEffect(() => {
+    if (action === 'traveller') {
+      const traveller = editing?.type === 'traveller' ? travellers.find(item => item.id === editing.id) : undefined
+      setTravellerOptionIds(traveller?.selectedOptionIds || selectedTravellerBooking?.selectedOptionIds || [])
+    }
+  }, [action, editing?.id, travellerBookingId])
+
   useEffect(() => {
     if (action !== 'booking' || !selectedPackage || bookingPriceManuallyEdited) return
     const base = selectedPackage.departures?.find(item => item.id === selectedDepartureId)?.price ?? selectedPackage.price
@@ -118,21 +125,20 @@ export function QuickActionModal({ inline = false }: { inline?: boolean } = {}) 
     if (!values.name && (action === 'lead' || action === 'customer' || action === 'traveller')) return setError('Please enter a full name.')
     if (action === 'traveller' && !isEditing && !values.bookingId) return setError('Select the booking this traveller belongs to.')
     if (action === 'traveller' && values.customerId && !customers.some((customer) => customer.id === values.customerId)) return setError('Select a valid customer profile.')
+    if (action === 'booking' && values.travellersJson) {
+      try {
+        const rows = JSON.parse(values.travellersJson)
+        if (!Array.isArray(rows) || rows.length !== Number(values.partySize)) return setError('The traveller list must match the number of travellers on the booking.')
+        if (!['Draft', 'Enquiry'].includes(values.status) && rows.some((row: { name?: string }) => !row.name?.trim())) return setError('Enter each traveller’s name before confirming the booking. Drafts and enquiries can keep names pending.')
+        if (isEditing && editing && rows.length < travellers.filter(item => item.bookingId === editing.id).length) return setError('Remove individual traveller records from the Travellers module before reducing this booking party size. This protects their documents and operational history.')
+      } catch { return setError('Check the traveller list and try again.') }
+    }
     if (action === 'booking' && (!values.departureDate || !values.returnDate || !Number.isFinite(Date.parse(values.departureDate)) || !Number.isFinite(Date.parse(values.returnDate)))) return setError('Enter valid departure and return dates.')
     if (action === 'booking' && new Date(values.returnDate) <= new Date(values.departureDate)) return setError('Return date must be after the departure date.')
     if (action === 'booking' && (!Number.isFinite(Number(values.agreedPrice)) || Number(values.agreedPrice) <= 0)) return setError('Agreed price must be a valid number greater than zero.')
     if (action === 'booking' && (!Number.isInteger(Number(values.partySize)) || Number(values.partySize) < 1)) return setError('Enter the number of travellers as a whole number of at least one.')
     if (action === 'lead' && values.followUp && !Number.isFinite(Date.parse(values.followUp))) return setError('Enter a valid follow-up date.')
     if (action === 'booking' && !isEditing && !customers.some((customer) => customer.id === values.customerId)) return setError('Select a valid customer for this booking.')
-    if (action === 'booking' && values.packageId && !packages.some((item) => item.id === values.packageId && item.status === 'Active' && (item.availability == null || item.availability >= Number(values.partySize)))) return setError('The selected package does not have enough available places for this travelling party.')
-    if (action === 'booking' && isEditing && current && 'packageId' in current && current.packageId) {
-      const existing = current as Booking
-      const selectedPackage = packages.find((item) => item.id === existing.packageId)
-      const oldReserved = !['Enquiry', 'Cancelled'].includes(existing.status) ? (existing.partySize || 1) : 0
-      const nextReserved = !['Enquiry', 'Cancelled'].includes(values.status as typeof existing.status) ? Number(values.partySize) : 0
-      const additionalPlaces = nextReserved - oldReserved
-      if (selectedPackage && additionalPlaces > 0 && (selectedPackage.status !== 'Active' || (selectedPackage.availability != null && selectedPackage.availability < additionalPlaces))) return setError('There are not enough remaining places to make this booking change.')
-    }
     if (action === 'payment' && (!Number.isFinite(Number(values.amount)) || Number(values.amount) <= 0)) return setError('Amount must be a valid number greater than zero.')
     if (action === 'payment' && !['Pending', 'Confirmed'].includes(values.status)) return setError('Select whether this payment is pending or confirmed.')
     if (action === 'payment' && (!values.date || !Number.isFinite(Date.parse(values.date)))) return setError('Enter a valid date the payment was received.')
@@ -240,6 +246,7 @@ export function QuickActionModal({ inline = false }: { inline?: boolean } = {}) 
       {action === 'booking' && <>
         {!isEditing && <Field label="Customer"><Select name="customerId" required defaultValue=""><option value="">Select customer</option>{customers.map((customer) => <option key={customer.id} value={customer.id}>{customer.name} · {customer.reference}</option>)}</Select></Field>}
         {isEditing && <Field label="Customer"><Input value={current && 'customerId' in current ? customers.find((customer) => customer.id === current.customerId)?.name || 'Customer unavailable' : 'Customer unavailable'} readOnly /><small>The booking owner is fixed after creation so payment and customer history remain consistent.</small></Field>}
+        {isEditing && <input type="hidden" name="packageId" value={(current as Booking | undefined)?.packageId || ''} />}
         {!isEditing && <Field label="Package (optional)"><Select name="packageId" value={bookingPackageId} onChange={(event) => { const nextId = event.target.value; const nextPackage = packages.find((item) => item.id === nextId); setBookingPackageId(nextId); setBookingPackageName(nextPackage?.name || ''); setBookingAgreedPrice(nextPackage ? String(nextPackage.price * bookingPartySize) : ''); setBookingPriceManuallyEdited(false); setSelectedDepartureId(''); setSelectedOptionIds([]); setBookingDepartureDate(nextPackage?.departureDate || ''); setBookingReturnDate(nextPackage?.returnDate || '') }}><option value="">Custom arrangement</option>{packages.filter((item) => item.status === 'Active' && (item.availability == null || item.availability > 0)).map((item) => <option key={item.id} value={item.id}>{item.name} · {money(item.price)} · {item.availability == null ? 'No capacity limit' : `${item.availability} places`}</option>)}</Select></Field>}
         <Field label="Package / arrangement name"><Input name="packageName" value={!isEditing && bookingPackageId ? bookingPackageName : value('packageName')} onChange={(event) => setBookingPackageName(event.target.value)} required /></Field>
         <Field label="Agreed booking total (NGN)" hint="Total for everyone on this booking. Package and add-on prices are calculated per traveller. You can override the calculated total."><Input name="agreedPrice" type="number" min="1" value={!isEditing && bookingPackageId ? bookingAgreedPrice : value('agreedPrice')} onChange={(event) => { setBookingAgreedPrice(event.target.value); setBookingPriceManuallyEdited(true) }} required /></Field>
@@ -250,7 +257,7 @@ export function QuickActionModal({ inline = false }: { inline?: boolean } = {}) 
         {selectedPackage?.departures?.length ? <Field label="Package departure"><Select name="departureId" value={selectedDepartureId} onChange={(event) => { const nextId=event.target.value; const departure=selectedPackage.departures?.find(item=>item.id===nextId); setSelectedDepartureId(nextId); if(departure){setBookingDepartureDate(departure.departureDate);setBookingReturnDate(departure.returnDate)} }}><option value="">Use custom dates</option>{selectedPackage.departures.filter(departure=>departure.status !== 'Closed').map(departure=><option key={departure.id} value={departure.id}>{departure.name} · {departure.departureDate} · {departure.departureLocation || 'Location TBC'}</option>)}</Select></Field> : null}
         {selectedPackage?.options?.length ? <Field label="Package add-ons" hint="Select the services included in this booking. Prices apply per traveller."><div className="booking-option-list">{selectedPackage.options.map(option=><label className="booking-option-row" key={option.id}><input type="checkbox" checked={selectedOptionIds.includes(option.id)} onChange={(event) => setSelectedOptionIds(ids => event.target.checked ? [...ids, option.id] : ids.filter(id => id !== option.id))}/><span><strong>{option.name}</strong><small>{option.description || 'Optional service'}</small></span><b>{money(option.price)} / traveller</b></label>)}</div><input type="hidden" name="selectedOptionIds" value={selectedOptionIds.join(',')} /></Field> : <input type="hidden" name="selectedOptionIds" value="" />}
         <Field label="Travellers on this booking" hint="One booking can contain the full family or group. Add each traveller here, then manage their documents and travel status separately."><div className="booking-traveller-editor">{bookingTravellerRows.map((traveller,index)=><div className="booking-traveller-row" key={traveller.id || index}><strong>Traveller {index+1}</strong><Input aria-label={`Traveller ${index+1} full name`} placeholder="Full name" value={traveller.name} onChange={event=>setBookingTravellerRows(rows=>rows.map((row,i)=>i===index?{...row,name:event.target.value}:row))}/><Input aria-label={`Traveller ${index+1} nationality`} placeholder="Nationality" value={traveller.nationality} onChange={event=>setBookingTravellerRows(rows=>rows.map((row,i)=>i===index?{...row,nationality:event.target.value}:row))}/><Input aria-label={`Traveller ${index+1} group`} placeholder="Group (optional)" value={traveller.group} onChange={event=>setBookingTravellerRows(rows=>rows.map((row,i)=>i===index?{...row,group:event.target.value}:row))}/></div>)}</div><input type="hidden" name="travellersJson" value={JSON.stringify(bookingTravellerRows)} /></Field>
-        <Field label="Status"><Select name="status" defaultValue={value('status', 'Draft')}><option>Draft</option><option>Draft</option><option>Enquiry</option><option>Pending Confirmation</option><option>Confirmed</option><option>In Preparation</option><option>Ready for Travel</option><option>Travelling</option><option>Completed</option><option>Cancelled</option></Select></Field>
+        <Field label="Status"><Select name="status" defaultValue={value('status', 'Draft')}><option>Draft</option><option>Enquiry</option><option>Pending Confirmation</option><option>Confirmed</option><option>In Preparation</option><option>Ready for Travel</option><option>Travelling</option><option>Completed</option><option>Cancelled</option></Select></Field>
       </>}
       {action === 'payment' && <>
         {!isEditing && <>

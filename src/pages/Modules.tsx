@@ -72,6 +72,13 @@ function shiftDate(dateValue: string, days: number) {
   date.setDate(date.getDate() + days)
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`
 }
+function safeDateTime(value: string | null | undefined) {
+  if (typeof value !== 'string' || !value.trim()) return 'Date unavailable'
+  const parsed = new Date(value)
+  if (!Number.isFinite(parsed.getTime())) return 'Date unavailable'
+  return parsed.toLocaleString('en-NG', { dateStyle: 'medium', timeStyle: 'short' })
+}
+
 function FollowUpScheduler({ leadId, followUp, onSchedule, compact = false }: { leadId: string; followUp?: string; onSchedule: (leadId: string, date: string) => void; compact?: boolean }) {
   const [open, setOpen] = useState(false)
   const [customDate, setCustomDate] = useState('')
@@ -205,7 +212,7 @@ function LeadFollowUpNotes({ leadId, mode, open, onToggle, notes, onAdd, onEdit 
     </button>
     {open && <div className="lead-followup-panel">{actionError && <p className="lead-followup-error" role="alert">{actionError}</p>}
       {leadNotes.map((item) => <div className="lead-followup-item" key={item.id}>
-        <div className="lead-followup-item-meta"><time>{new Date(item.occurred_at).toLocaleString('en-NG', { dateStyle: 'medium', timeStyle: 'short' })}</time><button onClick={() => { setEditingId(item.id); setDraft(item.note) }}>Edit</button></div>
+        <div className="lead-followup-item-meta"><time>{safeDateTime(item.occurred_at)}</time><button onClick={() => { setEditingId(item.id); setDraft(item.note) }}>Edit</button></div>
         {editingId === item.id ? <div className="lead-followup-editor"><textarea value={draft} onChange={(event) => setDraft(event.target.value)} rows={3} maxLength={4000} aria-label="Edit follow-up note" /><div><button disabled={saving || !draft.trim()} onClick={() => void submit()}>{saving ? 'Saving…' : 'Save note'}</button><button onClick={() => { setEditingId(null); setDraft('') }}>Cancel</button></div></div> : <p>{item.note}</p>}
       </div>)}
       {!editingId && <div className="lead-followup-editor"><textarea value={draft} onChange={(event) => setDraft(event.target.value)} rows={3} maxLength={4000} placeholder="What happened, what did the customer say, and what is the next step?" aria-label="New follow-up note" /><div><button disabled={saving || !draft.trim()} onClick={() => void submit()}>{saving ? 'Saving…' : 'Save follow-up note'}</button></div></div>}

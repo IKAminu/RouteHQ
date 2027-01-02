@@ -289,7 +289,6 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
       const basePricePerTraveller = selectedPackage ? (selectedPackage.departures?.find(departure => departure.id === values.departureId)?.price ?? selectedPackage.price) : Math.max(0,(agreedTotal-productsTotal)/partySize)
       const addOnsPerTraveller = (selectedPackage?.options || []).filter(option => selectedIds.includes(option.id)).reduce((sum, option) => sum + option.price, 0)
       const calculatedTotal = (basePricePerTraveller + addOnsPerTraveller) * partySize + productsTotal
-      const agreedTotal = Number(values.agreedPrice || values.amount)
       const bookingId = id()
       let attachedProducts: NonNullable<Booking['attachedProducts']> = []
       try { attachedProducts = values.attachedProductsJson ? JSON.parse(values.attachedProductsJson) : [] } catch { attachedProducts = [] }

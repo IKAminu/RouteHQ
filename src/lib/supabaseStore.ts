@@ -56,7 +56,7 @@ function leadFromRow(r: Row): Lead {
     service:m.service || r.interest || 'General Travel', travelPeriod:m.travelPeriod || 'Flexible',
     preferredDepartureDate:m.preferredDepartureDate || undefined, departureLocation:m.departureLocation || undefined,
     state:m.state || undefined, travelTiming:m.travelTiming || undefined, paymentPlan:m.paymentPlan || undefined,
-    source:r.source || 'Other', campaign:m.campaign || undefined, status:statuses[key(r.status)] || 'New',
+    source:r.source || 'Other', campaign:m.campaign || undefined, products:Array.isArray(m.products) ? m.products : [], documentStatus:m.documentStatus || undefined, referralCode:m.referralCode || undefined, assignedAgent:m.assignedAgent || undefined, status:statuses[key(r.status)] || 'New',
     receivedAt:dateOnly(r.created_at), followUp:dateOnly(r.follow_up_at) || undefined,
     groupSize:Number(m.groupSize || 1), city:m.city || undefined, notes:r.notes || undefined,
   }
@@ -182,7 +182,7 @@ async function saveStore(data: StoreData, previous?: StoreData) {
     source:r.source || null, status:key(r.status), interest:r.service || null, follow_up_at:asDateTime(r.followUp), notes:r.notes || null,
     created_by:userId, metadata:{ service:r.service, travelPeriod:r.travelPeriod, preferredDepartureDate:r.preferredDepartureDate,
       departureLocation:r.departureLocation, state:r.state, travelTiming:r.travelTiming, paymentPlan:r.paymentPlan,
-      campaign:r.campaign, groupSize:r.groupSize, city:r.city } }))
+      campaign:r.campaign, groupSize:r.groupSize, city:r.city, products:r.products || [], documentStatus:r.documentStatus, referralCode:r.referralCode, assignedAgent:r.assignedAgent } }))
   const customerRows = changedRecords(data.customers, previous?.customers).map(r => ({ ...base, id:r.id, customer_ref:r.reference || null, full_name:r.name,
     email:r.email || null, phone:r.phone || null, nationality:r.nationality || null, address:r.city || null, notes:r.notes || null,
     created_by:userId, metadata:{ historical:Boolean(r.historical), leadId:r.leadId || null } }))

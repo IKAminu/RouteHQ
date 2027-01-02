@@ -33,7 +33,22 @@ export const PageHeader = ({ title, description, action }: { title: string; desc
 
 export const EmptyState = ({ title, text }: { title: string; text: string }) => <div className="empty"><strong>{title}</strong><p>{text}</p></div>
 
-export function Modal({ title, description, onClose, children }: { title: string; description?: string; onClose: () => void; children: ReactNode }) {
+export function Modal({ title, description, onClose, children, className = '' }: { title: string; description?: string; onClose: () => void; children: ReactNode; className?: string }) {
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') { event.preventDefault(); onClose(); return }
+      if (event.key !== 'Tab') return
+      const dialog = document.querySelector<HTMLElement>('.modal[aria-modal="true"]')
+      if (!dialog) return
+      const focusable = Array.from(dialog.querySelectorAll<HTMLElement>('button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), a[href], [tabindex]:not([tabindex="-1"])')).filter(element => !element.hasAttribute('hidden'))
+      if (!focusable.length) return
+      const first = focusable[0], last = focusable[focusable.length - 1]
+      if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last.focus() }
+      else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus() }
+    }
+    document.addEventListener('keydown', onKeyDown)
+    return () => document.removeEventListener('keydown', onKeyDown)
+  }, [onClose])
   const dragStart = useRef<{ y: number; startedAt: number } | null>(null)
   const dragOffsetRef = useRef(0)
   const [dragOffset, setDragOffset] = useState(0)
@@ -64,7 +79,7 @@ export function Modal({ title, description, onClose, children }: { title: string
     if (shouldDismiss) onClose()
   }
   return <div className="modal-backdrop" role="presentation" onMouseDown={onClose}>
-    <section className="modal bg-card text-card-foreground border-border" role="dialog" aria-modal="true" aria-labelledby="modal-title" style={dragOffset ? { transform: `translateY(${dragOffset}px)`, transition: isDragging ? 'none' : undefined } : undefined} onMouseDown={(event) => event.stopPropagation()}>
+    <section className={`modal bg-card text-card-foreground border-border ${className}`} role="dialog" aria-modal="true" aria-labelledby="modal-title" style={dragOffset ? { transform: `translateY(${dragOffset}px)`, transition: isDragging ? 'none' : undefined } : undefined} onMouseDown={(event) => event.stopPropagation()}>
       <div className="modal-header" onPointerDown={handleDragStart} onPointerMove={handleDragMove} onPointerUp={handleDragEnd} onPointerCancel={handleDragEnd}><div><h2 id="modal-title">{title}</h2>{description && <p>{description}</p>}</div><IconButton label="Close dialog" onClick={onClose}><X size={18} /></IconButton></div>
       {children}
     </section>

@@ -1,11 +1,12 @@
 import { useEffect, useState, type FormEvent } from 'react'
+import { Building2, BriefcaseBusiness, CalendarDays, Check, CheckCircle2, Plane, PlusCircle, UserRound } from 'lucide-react'
 import { useAppStore } from '@/hooks/useAppStore'
 import { Button, Field, Input, Modal, Select } from '@/components/ui'
 import { money, todayDate } from '@/lib/business'
 import type { Booking, PackageDeparture, PackageOption, QuickActionType } from '@/types'
 
 const details: Record<QuickActionType, { title: string; description: string }> = {
-  lead: { title: 'Add lead', description: 'Create a new customer enquiry and record its source and follow-up details.' },
+  lead: { title: 'Create New Lead', description: 'Add a potential customer to your CRM pipeline.' },
   customer: { title: 'Add customer', description: 'Create a direct or historical customer without requiring a lead.' },
   booking: { title: 'Create booking', description: 'The agreed amount is saved as a booking snapshot and will not change with package prices.' },
   payment: { title: 'Record payment', description: 'Only confirmed payments reduce the calculated outstanding balance.' },
@@ -19,6 +20,9 @@ const details: Record<QuickActionType, { title: string; description: string }> =
 export function QuickActionModal({ inline = false }: { inline?: boolean } = {}) {
   const { mode, action, setAction, inlineEditOpen, setInlineEditOpen, actionDefaults, addRecord, updateRecord, editing, setEditing, leads, customers, bookings, packages, payments, travellers, supplierCosts, documents, saveNotice, saveError, dismissSaveNotice } = useAppStore()
   const [error, setError] = useState('')
+  const [leadService, setLeadService] = useState('General Travel')
+  const [leadProducts, setLeadProducts] = useState<string[]>([])
+  const [leadStatus, setLeadStatus] = useState('New')
   const [awaitingSave, setAwaitingSave] = useState(false)
   const [paymentPurposeType, setPaymentPurposeType] = useState<'package' | 'custom'>('package')
   const [bookingPackageId, setBookingPackageId] = useState(actionDefaults.packageId || '')
@@ -76,6 +80,7 @@ export function QuickActionModal({ inline = false }: { inline?: boolean } = {}) 
     document: documents.find((item) => item.id === editing.id),
   }[action]) : undefined
   const isEditing = Boolean(current)
+  useEffect(() => { if (action !== 'lead') return; setLeadService(String((current as unknown as Record<string, unknown> | undefined)?.service || actionDefaults.service || 'General Travel')); setLeadProducts((current as unknown as { products?: string[] } | undefined)?.products || []); setLeadStatus(String((current as unknown as Record<string, unknown> | undefined)?.status || 'New')) }, [action, editing?.id])
 
   useEffect(() => {
     if (action === 'package') {
@@ -138,6 +143,8 @@ export function QuickActionModal({ inline = false }: { inline?: boolean } = {}) 
     if (action === 'booking' && (!Number.isFinite(Number(values.agreedPrice)) || Number(values.agreedPrice) <= 0)) return setError('Agreed price must be a valid number greater than zero.')
     if (action === 'booking' && (!Number.isInteger(Number(values.partySize)) || Number(values.partySize) < 1)) return setError('Enter the number of travellers as a whole number of at least one.')
     if (action === 'lead' && values.followUp && !Number.isFinite(Date.parse(values.followUp))) return setError('Enter a valid follow-up date.')
+    if (action === 'lead' && (!Number.isInteger(Number(values.groupSize || 1)) || Number(values.groupSize || 1) < 1)) return setError('Number of travellers must be a whole number of at least one.')
+    if (action === 'lead') { const rawPhone = values.phone.replace(/[\\s()-]/g, ''); values.phone = rawPhone.startsWith('+') ? rawPhone : rawPhone.startsWith('0') ? `+234${rawPhone.slice(1)}` : `+234${rawPhone}`; }
     if (action === 'booking' && !isEditing && !customers.some((customer) => customer.id === values.customerId)) return setError('Select a valid customer for this booking.')
     if (action === 'payment' && (!Number.isFinite(Number(values.amount)) || Number(values.amount) <= 0)) return setError('Amount must be a valid number greater than zero.')
     if (action === 'payment' && !['Pending', 'Confirmed'].includes(values.status)) return setError('Select whether this payment is pending or confirmed.')
@@ -212,19 +219,48 @@ export function QuickActionModal({ inline = false }: { inline?: boolean } = {}) 
       {(action === 'lead' || action === 'customer') && <Field label="Full name"><Input name="name" defaultValue={value('name')} autoFocus required /></Field>}
       {(action === 'lead' || action === 'customer') && <Field label="Phone number"><Input name="phone" type="tel" defaultValue={value('phone')} required /></Field>}
       {(action === 'lead' || action === 'customer') && <Field label="Email (optional)"><Input name="email" type="email" defaultValue={value('email')} /></Field>}
-      {action === 'lead' && <>
-        <Field label="Service of interest"><Select name="service" defaultValue={value('service', 'Umrah')} required><option>Umrah</option><option>Hajj</option><option>General Travel</option><option>Other Tours</option></Select></Field>
-        <Field label="Lead source" hint="Where this enquiry came from."><Select name="source" defaultValue={value('source', 'WhatsApp')} required><option>WhatsApp</option><option>Facebook Ads</option><option>Instagram Ads</option><option>Website</option><option>Referral</option><option>Walk-in</option><option>Other</option></Select></Field>
-        <Field label="Preferred travel period"><Input name="travelPeriod" defaultValue={value('travelPeriod')} placeholder="e.g. Ramadan 2026" /></Field>
-        <Field label="Preferred departure date"><Input name="preferredDepartureDate" type="date" defaultValue={value('preferredDepartureDate')} /></Field>
-        <Field label="Departure from" hint="The city or airport the customer expects to depart from."><Input name="departureLocation" defaultValue={value('departureLocation')} placeholder="e.g. Kano, Abuja, Lagos" /></Field>
-        <Field label="State"><Input name="state" defaultValue={value('state')} placeholder="Customer's state" /></Field>
-        <Field label="Travel timing"><Select name="travelTiming" defaultValue={value('travelTiming')}><option value="">Not specified</option><option>THIS MONTH</option><option>IN 1–3 MONTHS</option><option>WITHIN 6 MONTHS</option><option>JUST BROWSING</option></Select></Field>
-        <Field label="Preferred payment plan"><Select name="paymentPlan" defaultValue={value('paymentPlan')}><option value="">Not specified</option><option>ONE-TIME PAYMENT</option><option>PAY A DEPOSIT NOW, COMPLETE PAYMENT LATER</option><option>I'M NOT SURE YET</option></Select></Field>
-        <Field label="Number of travellers"><Input name="groupSize" type="number" min="1" defaultValue={value('groupSize', '1')} /></Field>
-        <Field label="Follow-up date"><Input name="followUp" type="date" defaultValue={value('followUp')} /></Field>
-        <Field label="Status"><Select name="status" defaultValue={value('status', 'New')}><option>New</option><option>Contacted</option><option>Follow-up Required</option><option>Interested</option><option>Nurture</option><option>Not Interested</option><option>Lost</option></Select></Field>
-      </>}
+      {action === 'lead' && <div className="lead-form-sections">
+        <section className="lead-form-section"><div className="lead-section-heading"><UserRound size={17}/><h3>Lead Identity &amp; Contact</h3></div>
+          <div className="lead-grid lead-grid-two">
+            <Field label="Full Name"><Input name="name" defaultValue={value('name')} placeholder="e.g. Aliyu Ibrahim" autoFocus required /></Field>
+            <Field label="Phone Number"><div className="lead-phone-control"><span className="lead-phone-prefix" aria-label="Nigeria country code">🇳🇬 <b>+234</b></span><Input name="phone" type="tel" defaultValue={value('phone')} placeholder="803 123 4567" autoComplete="tel-national" required /></div></Field>
+          </div>
+          <div className="lead-grid lead-grid-three">
+            <Field label="Email Address"><Input name="email" type="email" defaultValue={value('email')} placeholder="e.g. aliyu.ibrahim@email.com" /></Field>
+            <Field label="Lead Source"><Select name="source" defaultValue={value('source', 'Social Media / Referral')} required><option>Meta / Facebook Ads</option><option>WhatsApp Inbound</option><option>Website Funnel</option><option>Social Media / Referral</option><option>Walk-in</option><option>Repeat Client</option></Select></Field>
+            <Field label="State / Location"><Select name="state" defaultValue={value('state')}><option value="">Select state</option>{['Abia','Adamawa','Akwa Ibom','Anambra','Bauchi','Bayelsa','Benue','Borno','Cross River','Delta','Ebonyi','Edo','Ekiti','Enugu','Gombe','Imo','Jigawa','Kaduna','Kano','Katsina','Kebbi','Kogi','Kwara','Lagos','Nasarawa','Niger','Ogun','Ondo','Osun','Oyo','Plateau','Rivers','Sokoto','Taraba','Yobe','Zamfara','Federal Capital Territory (Abuja)','Other'].map(state=><option key={state}>{state}</option>)}</Select></Field>
+          </div>
+        </section>
+        <section className="lead-form-section"><div className="lead-section-heading"><BriefcaseBusiness size={17}/><h3>Services &amp; Products</h3></div>
+          <div className="lead-grid lead-grid-two">
+            <div className="lead-field"><span className="lead-field-label" id="lead-service-label">Service Needed <i>*</i></span>
+              <div className="lead-service-segment" role="radiogroup" aria-labelledby="lead-service-label">{['Umrah','Hajj','General Travel','Other Tours'].map(service=><button type="button" role="radio" aria-checked={leadService===service} className={leadService===service?'is-selected':''} key={service} onClick={()=>setLeadService(service)}>{service}</button>)}</div><input type="hidden" name="service" value={leadService}/>
+            </div>
+            <div className="lead-field"><span className="lead-field-label" id="lead-products-label">Products</span>
+              <div className="lead-product-picker" role="group" aria-labelledby="lead-products-label">{['Visa Processing','Flight Booking','Travel Insurance','Hotel Accommodation','Other Products'].map(product=><button type="button" key={product} className={leadProducts.includes(product)?'is-selected':''} aria-pressed={leadProducts.includes(product)} onClick={()=>setLeadProducts(items=>items.includes(product)?items.filter(item=>item!==product):[...items,product])}><span className="lead-product-check">{leadProducts.includes(product)?<Check size={12}/>:null}</span>{product}</button>)}</div><input type="hidden" name="products" value={leadProducts.join('|')}/>
+            </div>
+            <Field label="Time of Interest"><Select name="travelTiming" defaultValue={value('travelTiming')}><option value="">Not specified</option><option>Immediate (&lt; 2 Weeks)</option><option>Within 1-2 Months</option><option>3-6 Months</option><option>Flexible / Exploring</option></Select></Field>
+            <Field label="Payment Plan"><Select name="paymentPlan" defaultValue={value('paymentPlan')}><option value="">Not specified</option><option>Full Upfront Payment</option><option>Deposit + Balance</option><option>Installment Plan (3 Parts)</option><option>Corporate Invoice</option></Select></Field>
+          </div>
+        </section>
+        <section className="lead-form-section"><div className="lead-section-heading"><Plane size={17}/><h3>Travel Details</h3><span className="lead-section-note">Optional, if known</span></div>
+          <div className="lead-grid lead-grid-three">
+            <Field label="Preferred Departure Date"><div className="lead-date-control"><Input name="preferredDepartureDate" type="date" defaultValue={value('preferredDepartureDate')}/><CalendarDays size={15}/></div></Field>
+            <Field label="Departure From"><Select name="departureLocation" defaultValue={value('departureLocation')}><option value="">Select departure airport</option><option>Abuja (ABV - Nnamdi Azikiwe)</option><option>Kano (KAN - Mallam Aminu Kano)</option><option>Lagos (LOS - Murtala Muhammed)</option><option>Kaduna (KAD)</option><option>Port Harcourt (PHC)</option><option>Other / Not decided</option></Select></Field>
+            <Field label="Document Status"><Select name="documentStatus" defaultValue={value('documentStatus')}><option value="">Not specified</option><option>Passport Ready (Valid &gt; 6 months)</option><option>Passport Renewal Needed</option><option>No Passport Yet</option><option>Documents Under Review</option></Select></Field>
+          </div>
+          {value('documentStatus') === 'Passport Ready (Valid > 6 months)' && <p className="lead-document-ready"><CheckCircle2 size={14}/> All Required Documents Ready</p>}
+        </section>
+        <section className="lead-form-section lead-form-section-last"><div className="lead-section-heading"><Building2 size={17}/><h3>Internal &amp; General</h3></div>
+          <div className="lead-grid lead-grid-four">
+            <Field label="Follow-up Date"><div className="lead-date-control"><Input name="followUp" type="date" defaultValue={value('followUp')}/><CalendarDays size={15}/></div></Field>
+            <Field label="Referral Code"><Input name="referralCode" defaultValue={value('referralCode')} placeholder="Optional code"/></Field>
+            <div className="lead-field"><label className="lead-field-label" htmlFor="lead-status">Lead Status</label><div className="lead-status-control"><span className="lead-status-pill">{leadStatus === 'Follow-up Required' ? 'Follow-up Needed' : leadStatus === 'New' ? 'New Lead' : leadStatus}</span><Select id="lead-status" name="status" value={leadStatus} onChange={event=>setLeadStatus(event.target.value)}><option value="New">New Lead</option><option value="Contacted">Contacted</option><option value="Follow-up Required">Follow-up Needed</option><option value="Interested">Interested</option><option value="Nurture">Nurture</option><option value="Not Interested">Not Interested</option><option value="Lost">Lost</option></Select></div></div>
+            <Field label="Assigned Agent"><Input name="assignedAgent" defaultValue={value('assignedAgent')} placeholder="Unassigned"/></Field>
+          </div>
+          <Field label="Number of Travellers"><Input name="groupSize" type="number" min="1" step="1" defaultValue={value('groupSize','1')}/></Field>
+        </section>
+      </div>}
       {action === 'customer' && <>
         <Field label="Nationality"><Input name="nationality" defaultValue={value('nationality', 'Nigerian')} /></Field>
         <Field label="City"><Input name="city" defaultValue={value('city')} /></Field>
@@ -349,7 +385,7 @@ export function QuickActionModal({ inline = false }: { inline?: boolean } = {}) 
         <Field label="Travel status"><Select name="status" defaultValue={value('status', 'Not Started')}><option>Not Started</option><option>Documents Pending</option><option>Documents Complete</option><option>Ready for Travel</option><option>Departed</option><option>Abroad</option><option>Returned</option></Select></Field>
       </>}
       {error && <p className="form-error" role="alert">{error}</p>}
-      <div className="form-actions"><Button type="button" variant="secondary" onClick={close} disabled={awaitingSave}>Cancel</Button><Button type="submit" disabled={awaitingSave}>{awaitingSave ? 'Saving…' : isEditing ? 'Save changes' : mode === 'demo' ? 'Save demo record' : 'Save record'}</Button></div>
+      <div className={`form-actions ${action === 'lead' ? 'lead-form-actions' : ''}`}><Button type="button" variant="secondary" onClick={close} disabled={awaitingSave}>Cancel</Button><Button type="submit" disabled={awaitingSave}>{awaitingSave ? 'Saving…' : action === 'lead' ? <><PlusCircle size={15}/> {isEditing ? 'Save Lead' : 'Create Lead'}</> : isEditing ? 'Save changes' : mode === 'demo' ? 'Save demo record' : 'Save record'}</Button></div>
     </form>
-  return inline ? <section className="record-inline-editor"><div className="record-inline-editor-heading"><strong>{isEditing ? `Edit ${details[action].title.replace(/^(Add|Create) /, '')}` : details[action].title}</strong><span>{awaitingSave ? 'Saving your changes to this agency record…' : 'Changes are saved to this agency record.'}</span></div>{form}</section> : <Modal title={isEditing ? `Edit ${action}` : details[action].title} description={details[action].description} onClose={close}>{form}</Modal>
+  return inline ? <section className="record-inline-editor"><div className="record-inline-editor-heading"><strong>{isEditing ? `Edit ${details[action].title.replace(/^(Add|Create) /, '')}` : details[action].title}</strong><span>{awaitingSave ? 'Saving your changes to this agency record…' : 'Changes are saved to this agency record.'}</span></div>{form}</section> : <Modal title={isEditing ? `Edit ${action === 'lead' ? 'Lead' : action}` : details[action].title} description={details[action].description} onClose={close} className={action === 'lead' ? 'modal-lead' : ''}>{form}</Modal>
 }

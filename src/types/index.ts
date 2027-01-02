@@ -15,6 +15,10 @@ export interface Lead {
   paymentPlan?: string
   source: string
   campaign?: string
+  products?: string[]
+  documentStatus?: string
+  referralCode?: string
+  assignedAgent?: string
   status: 'New' | 'Contacted' | 'Follow-up Required' | 'Interested' | 'Nurture' | 'Converted' | 'Not Interested' | 'Lost'
   receivedAt: string
   followUp?: string

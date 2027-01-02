@@ -94,7 +94,7 @@ function travellerFromRow(r: Row): Traveller {
   const m = r.metadata || {}
   return { id:r.id, name:r.full_name, customerId:r.customer_id || undefined, bookingId:r.booking_id || '',
     nationality:r.nationality || 'Nigerian', status:m.uiStatus || m.status || (r.visa_status ? String(r.visa_status) : 'Not Started'),
-    group:r.room_group || undefined, documentsComplete:Boolean(m.documentsComplete), passportExpiry:dateOnly(r.passport_expiry) || undefined, departureId:m.departureId || undefined, selectedOptionIds:Array.isArray(m.selectedOptionIds) ? m.selectedOptionIds : [] }
+    group:r.room_group || undefined, documentsComplete:Boolean(m.documentsComplete), passportExpiry:dateOnly(r.passport_expiry) || undefined, departureId:m.departureId || undefined, selectedOptionIds:Array.isArray(m.selectedOptionIds) ? m.selectedOptionIds : [], agreedPrice:m.agreedPrice == null ? undefined : money(m.agreedPrice) }
 }
 
 function paymentFromRow(r: Row, reversalReason?: string): Payment {
@@ -206,7 +206,7 @@ async function saveStore(data: StoreData, previous?: StoreData) {
   })
   const travellerRows = changedRecords(data.travellers, previous?.travellers).map(r => ({ ...base, id:r.id, booking_id:r.bookingId || null, customer_id:r.customerId || null,
     full_name:r.name, nationality:r.nationality || null, visa_status:null, passport_expiry:r.passportExpiry || null,
-    room_group:r.group || null, metadata:{ uiStatus:r.status, documentsComplete:Boolean(r.documentsComplete), departureId:r.departureId || null, selectedOptionIds:r.selectedOptionIds || [] } }))
+    room_group:r.group || null, metadata:{ uiStatus:r.status, documentsComplete:Boolean(r.documentsComplete), departureId:r.departureId || null, selectedOptionIds:r.selectedOptionIds || [], agreedPrice:r.agreedPrice == null ? null : minor(r.agreedPrice) } }))
   const supplierCache = new Map<string,string>()
   const supplierCostRows = await Promise.all(changedRecords(data.supplierCosts, previous?.supplierCosts).map(async r => ({ ...base, id:r.id, booking_id:r.bookingId || null,
     supplier_id:await ensureSupplierId(agencyId,r.supplier,supplierCache), description:r.category || r.supplier,

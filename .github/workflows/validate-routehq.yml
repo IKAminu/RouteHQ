@@ -8,6 +8,7 @@ on:
     branches:
       - main
       - develop
+      - preview/development
   workflow_dispatch:
 
 permissions:

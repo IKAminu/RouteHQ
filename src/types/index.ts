@@ -123,6 +123,8 @@ export interface Traveller {
   passportExpiry?: string
   departureId?: string
   selectedOptionIds?: string[]
+  /** Per-traveller agreed price snapshot in NGN. */
+  agreedPrice?: number
 }
 
 export interface Payment {

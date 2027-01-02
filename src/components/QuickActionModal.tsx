@@ -237,9 +237,8 @@ export function QuickActionModal({ inline = false }: { inline?: boolean } = {}) 
         <button type="button" className={customerMode === 'create' ? 'active' : ''} aria-pressed={customerMode === 'create'} onClick={() => { setCustomerMode('create'); setError('') }}><UserRoundPlus size={16}/> Create new customer</button>
       </div>}
       {action === 'customer' && !isEditing && customerMode === 'convert' && <>
-        <div className="customer-form-section"><strong>Search &amp; select lead</strong><span>Choose an eligible lead. RouteHQ will then open its existing conversion workflow to create the customer and first booking together.</span></div>
-        <Field label="Search leads"><div className="customer-lead-search"><Search size={16}/><Input value={leadSearch} onChange={(event) => setLeadSearch(event.target.value)} placeholder="Search by name, phone, email or service" /></div></Field>
-        <Field label="Lead to convert"><Select value={selectedLeadId} onChange={(event) => setSelectedLeadId(event.target.value)} required><option value="">Select a lead</option>{matchingLeads.map((lead) => <option key={lead.id} value={lead.id}>{lead.name} · {lead.phone} · {lead.service}</option>)}</Select></Field>
+        <div className="customer-form-section"><strong>Select a lead</strong><span>Start typing in the field to narrow the list by name, phone, email or service.</span></div>
+        <Field label="Lead"><Input value={leadSearch} onChange={(event) => { const next = event.target.value; setLeadSearch(next); const match = convertibleLeads.find(lead => `${lead.name} · ${lead.phone} · ${lead.service}` === next); setSelectedLeadId(match?.id || '') }} list="convertible-lead-options" placeholder="Type a name, phone number or service…" required /><datalist id="convertible-lead-options">{convertibleLeads.map(lead => <option key={lead.id} value={`${lead.name} · ${lead.phone} · ${lead.service}`} />)}</datalist></Field>
         {selectedLead ? <div className="customer-lead-summary">
           <div className="customer-lead-summary-head"><strong>{selectedLead.name}</strong><span>{selectedLead.reference}</span></div>
           <div className="customer-lead-summary-grid">

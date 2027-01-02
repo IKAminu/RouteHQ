@@ -5355,21 +5355,21 @@
 .modal-conversion { width: min(760px, calc(100vw - 32px)); max-height: min(88vh, 920px); overflow-y: auto; }
 .conversion-wizard { gap: 18px; }
 .conversion-step { display: grid; gap: 14px; padding: 18px; border: 1px solid var(--border); border-radius: 16px; background: var(--surface); }
-.conversion-step-heading { display: flex; align-items: flex-start; gap: 12px; padding-bottom: 12px; border-bottom: 1px solid var(--border-subtle); color: var(--text-muted); }
+.conversion-step-heading { display: flex; align-items: flex-start; gap: 12px; padding-bottom: 12px; border-bottom: 1px solid var(--border); color: var(--text-muted); }
 .conversion-step-heading > svg { flex: 0 0 auto; margin-top: 2px; color: var(--accent); }
 .conversion-step-heading h3 { margin: 0; color: var(--text); font-size: 15px; font-weight: 650; }
-.conversion-step-heading p { margin: 4px 0 0; color: var(--text-secondary); font-size: 12px; line-height: 1.5; }
-.conversion-inherited-detail { margin: 0; color: var(--text-secondary); font-size: 12px; }
+.conversion-step-heading p { margin: 4px 0 0; color: var(--text-muted); font-size: 12px; line-height: 1.5; }
+.conversion-inherited-detail { margin: 0; color: var(--text-muted); font-size: 12px; }
 .conversion-field-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
 .conversion-price-breakdown { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; padding: 13px; border-radius: 12px; background: var(--surface-2); }
 .conversion-price-breakdown > div, .conversion-summary-detailed > div { display: grid; gap: 5px; }
-.conversion-price-breakdown span, .conversion-summary-detailed span { color: var(--text-secondary); font-size: 11px; }
-.conversion-price-breakdown strong, .conversion-summary-detailed strong { color: var(--text-primary); font-size: 14px; font-variant-numeric: tabular-nums; }
+.conversion-price-breakdown span, .conversion-summary-detailed span { color: var(--text-muted); font-size: 11px; }
+.conversion-price-breakdown strong, .conversion-summary-detailed strong { color: var(--text); font-size: 14px; font-variant-numeric: tabular-nums; }
 .conversion-travellers { display: grid; gap: 12px; }
 .conversion-traveller-row { display: grid; grid-template-columns: 92px minmax(0, 1.5fr) minmax(0, 1fr); align-items: end; gap: 10px; padding: 12px; border-radius: 12px; background: var(--surface-2); }
-.conversion-traveller-row > span { align-self: center; color: var(--text-secondary); font-size: 12px; font-weight: 600; }
+.conversion-traveller-row > span { align-self: center; color: var(--text-muted); font-size: 12px; font-weight: 600; }
 .conversion-summary-detailed { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; padding: 16px; border-radius: 14px; background: var(--surface-2); }
-.conversion-actions { position: sticky; bottom: 0; padding-top: 12px; background: var(--surface-1); }
+.conversion-actions { position: sticky; bottom: 0; padding-top: 12px; background: var(--surface); }
 @media (max-width: 640px) {
   .conversion-field-grid, .conversion-price-breakdown, .conversion-summary-detailed { grid-template-columns: 1fr; }
   .conversion-traveller-row { grid-template-columns: 1fr; }

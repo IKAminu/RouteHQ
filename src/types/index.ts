@@ -42,7 +42,7 @@ export interface Customer {
 }
 
 export interface PackageDeparture { id: string; name: string; departureDate: string; returnDate: string; departureLocation?: string; capacity?: number | null; price?: number | null; status?: 'Open' | 'Closed' }
-export interface PackageOption { id: string; name: string; description?: string; price: number; required?: boolean }
+export interface PackageOption { id: string; name: string; description?: string; price: number; required?: boolean; type?: 'room' | 'extra' }
 export interface TravelPackage {
   id: string
   code: string

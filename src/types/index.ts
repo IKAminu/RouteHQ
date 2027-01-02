@@ -106,6 +106,8 @@ export interface Booking {
   historical?: boolean
   departureId?: string
   selectedOptionIds?: string[]
+  groupName?: string
+  attachedProducts?: Array<{id:string;name:string;category:string;price:number}>
   pricingSnapshot?: BookingPricingSnapshot
 }
 

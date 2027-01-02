@@ -6,7 +6,7 @@ import type { Booking, QuickActionType } from '@/types'
 
 const details: Record<QuickActionType, { title: string; description: string }> = {
   lead: { title: 'Add lead', description: 'Create a new customer enquiry and record its source and follow-up details.' },
-  customer: { title: 'Add customer', description: 'Create a direct or historical customer without requiring a lead.' },
+  customer: { title: 'Add or convert customer', description: 'Create a customer profile directly or convert an existing lead into a customer and their first booking.' },
   booking: { title: 'Create booking', description: 'The agreed amount is saved as a booking snapshot and will not change with package prices.' },
   payment: { title: 'Record payment', description: 'Only confirmed payments reduce the calculated outstanding balance.' },
   traveller: { title: 'Add traveller', description: 'Add an individual traveller to an existing booking.' },

@@ -211,7 +211,7 @@ export function QuickActionModal({ inline = false }: { inline?: boolean } = {}) 
     if (action !== 'booking' || bookingPriceManuallyEdited) return
     const discount = Math.max(0, Number(bookingDiscountAmount) || 0)
     const existingAttachedProducts = (current as Booking | undefined)?.attachedProducts || []
-    const productsTotal = catalogProducts.filter(product=>attachedProductIds.includes(product.id)).reduce((sum,product)=>sum+product.price_minor/100,0) + existingAttachedProducts.filter(product=>attachedProductIds.includes(product.id)&&!catalogProducts.some(item=>item.id===product.id)).reduce((sum,product)=>sum+product.price,0)
+    const productsTotal = catalogProducts.filter(product=>attachedProductIds.includes(product.id)).reduce((sum,product)=>sum+(product.price_minor/100)*(attachedProductQuantities[product.id]||1),0) + existingAttachedProducts.filter(product=>attachedProductIds.includes(product.id)&&!catalogProducts.some(item=>item.id===product.id)).reduce((sum,product)=>sum+product.price*(attachedProductQuantities[product.id]||product.quantity||1),0)
     if (selectedPackage) {
       const base = selectedPackage.departures?.find(item => item.id === selectedDepartureId)?.price ?? selectedPackage.price
       const travellerTotal = bookingTravellerRows.reduce((sum,row)=>sum+(row.agreedPrice.trim() !== '' && Number.isFinite(Number(row.agreedPrice)) ? Number(row.agreedPrice) : base + (selectedPackage.options || []).filter(option=>row.selectedOptionIds.includes(option.id)).reduce((optionSum,option)=>optionSum+option.price,0)),0)

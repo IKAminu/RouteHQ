@@ -443,38 +443,55 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
   const cancelLeadConversion = () => setConversionLeadId(null)
 
   const completeLeadConversion = (leadId: string, values: Record<string, string>) => {
-    const original = leads.find((item) => item.id === leadId)
-    if (!original || original.status === 'Converted' || original.status === 'Lost') return
+    const original = leads.find(item => item.id === leadId)
+    if (!original || original.status === 'Converted' || original.status === 'Lost' || customers.some(customer => customer.leadId === leadId)) return
     const partySize = Number(values.partySize || original.groupSize || 1)
     const agreedPrice = Number(values.agreedPrice)
     const paymentAmount = Number(values.paymentAmount || 0)
-    const selectedPackage = values.packageId ? packages.find((item) => item.id === values.packageId) : undefined
+    const selectedPackage = values.packageId ? packages.find(item => item.id === values.packageId) : undefined
+    const selectedDeparture = selectedPackage?.departures?.find(item => item.id === values.departureId && item.status !== 'Closed')
+    const selectedOptionIds = (values.selectedOptionIds || '').split(',').map(value => value.trim()).filter(Boolean)
     const bookingStatus = (values.bookingStatus || 'Pending Confirmation') as Booking['status']
-    if (!Number.isInteger(partySize) || partySize < 1 || !Number.isFinite(agreedPrice) || agreedPrice <= 0) return
+    let enteredTravellers: Array<{name?:string;group?:string}> = []
+    try { enteredTravellers = values.travellersJson ? JSON.parse(values.travellersJson) : [] } catch { return }
+    if (!Number.isInteger(partySize) || partySize < 1 || !Number.isFinite(agreedPrice) || agreedPrice <= 0 || enteredTravellers.length !== partySize || enteredTravellers.some(row => !row.name?.trim())) return
     if (!values.departureDate || !values.returnDate || values.returnDate <= values.departureDate) return
     if (values.packageId && (!selectedPackage || selectedPackage.status !== 'Active' || (selectedPackage.availability != null && selectedPackage.availability < partySize))) return
+    if (values.departureId && (!selectedDeparture || (selectedDeparture.capacity != null && selectedDeparture.capacity < partySize))) return
+    if (selectedPackage && selectedOptionIds.some(optionId => !selectedPackage.options?.some(option => option.id === optionId))) return
     if (!Number.isFinite(paymentAmount) || paymentAmount < 0 || paymentAmount > agreedPrice) return
-    const lead: Lead = { ...original, name: values.name?.trim() || original.name, phone: values.phone?.trim() || original.phone, email: values.email?.trim() || undefined, city: values.city?.trim() || original.city, status: 'Converted' }
-    const existing = customers.find((customer) => customer.leadId === leadId)
-    const customer: Customer = existing || { id: id(), reference: reference('CUS'), name: lead.name, phone: lead.phone, email: lead.email, nationality: values.nationality?.trim() || 'Nigerian', city: lead.city, leadId, createdAt: today() }
+    if (paymentAmount > 0 && !['Confirmed','Pending'].includes(values.paymentStatus || '')) return
+    const lead: Lead = { ...original, name: values.name?.trim() || original.name, phone: values.phone?.trim() || original.phone, email: values.email?.trim() || undefined, status: 'Converted' }
+    const existing = customers.find(customer => customer.leadId === leadId)
+    const customer: Customer = existing || { id:id(), reference:reference('CUS'), name:lead.name, phone:lead.phone, email:lead.email, nationality:'Nigerian', city:original.city, leadId, createdAt:today() }
+    const basePricePerTraveller = selectedDeparture?.price ?? selectedPackage?.price ?? agreedPrice / partySize
+    const addOnsPerTraveller = (selectedPackage?.options || []).filter(option => selectedOptionIds.includes(option.id)).reduce((sum, option) => sum + option.price, 0)
+    const calculatedTotal = (basePricePerTraveller + addOnsPerTraveller) * partySize
     const bookingId = id()
     const booking: Booking = {
-      id: bookingId, reference: `BKG-${today().slice(0, 4)}-${crypto.randomUUID().slice(0, 8).toUpperCase()}`,
-      customerId: customer.id, packageId: selectedPackage?.id, packageName: selectedPackage?.name || values.packageName?.trim() || lead.service,
-      agreedPrice, partySize, currency: 'NGN', bookingDate: today(), departureDate: values.departureDate, returnDate: values.returnDate, status: bookingStatus,
+      id:bookingId, reference:'BKG-' + today().slice(0,4) + '-' + crypto.randomUUID().slice(0,8).toUpperCase(),
+      customerId:customer.id, packageId:selectedPackage?.id, packageName:selectedPackage?.name || values.packageName?.trim() || original.service,
+      agreedPrice, partySize, currency:'NGN', bookingDate:today(), departureDate:values.departureDate, returnDate:values.returnDate, status:bookingStatus,
+      departureId:values.departureId || undefined, selectedOptionIds,
+      pricingSnapshot:{basePricePerTraveller,addOnsPerTraveller,calculatedTotal,agreedTotal:agreedPrice,partySize,manualOverride:Math.abs(agreedPrice-calculatedTotal)>0.01,currency:'NGN',capturedAt:new Date().toISOString()},
     }
-    if (paymentAmount > 0) {
-      const payment: Payment = { id: id(), reference: reference('PAY'), bookingId, customerId: customer.id, packageId: selectedPackage?.id,
-        purpose: `${booking.packageName} booking payment`, amount: paymentAmount, date: values.paymentDate || today(),
-        method: (values.paymentMethod || 'Bank Transfer') as Payment['method'], status: (values.paymentStatus || 'Confirmed') as Payment['status'],
-        transactionReference: values.transactionReference?.trim() || undefined }
-      setPayments((items) => [payment, ...items])
-    }
-    if (!existing) setCustomers((items) => [customer, ...items])
-    else setCustomers((items) => items.map((item) => item.id === existing.id ? { ...item, name: lead.name, phone: lead.phone, email: lead.email, city: lead.city, nationality: values.nationality?.trim() || item.nationality } : item))
-    setBookings((items) => [booking, ...items])
-    setTravellers(items => [...Array.from({length:partySize},(_,index)=>({id:id(),name:`Traveller ${index+1} (details pending)`,bookingId,nationality:'Nigerian',status:'Not Started' as Traveller['status'],documentsComplete:false,departureId:undefined,selectedOptionIds:[]})),...items])
-    setLeads((items) => items.map((item) => item.id === leadId ? lead : item))
+    const newTravellers: Traveller[] = enteredTravellers.map((row,index) => ({
+      id:id(), name:row.name?.trim() || 'Traveller ' + (index + 1), bookingId,
+      nationality:'Nigerian', status:'Not Started', group:row.group?.trim() || undefined, documentsComplete:false,
+      departureId:values.departureId || undefined, selectedOptionIds,
+    }))
+    const newPayments: Payment[] = paymentAmount > 0 ? [{
+      id:id(), reference:reference('PAY'), bookingId, customerId:customer.id, packageId:selectedPackage?.id,
+      purpose:booking.packageName + ' booking payment', amount:paymentAmount, date:values.paymentDate || today(),
+      method:(values.paymentMethod || 'Bank Transfer') as Payment['method'], status:(values.paymentStatus || 'Confirmed') as Payment['status'],
+      transactionReference:values.transactionReference?.trim() || undefined,
+    }] : []
+    if (!existing) setCustomers(items => [customer, ...items])
+    else setCustomers(items => items.map(item => item.id === existing.id ? {...item,name:lead.name,phone:lead.phone,email:lead.email} : item))
+    setBookings(items => [booking, ...items])
+    setTravellers(items => [...newTravellers, ...items])
+    if (newPayments.length) setPayments(items => [...newPayments, ...items])
+    setLeads(items => items.map(item => item.id === leadId ? lead : item))
     setConversionLeadId(null)
     showNotice('Lead converted and booking created')
   }

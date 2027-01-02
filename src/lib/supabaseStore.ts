@@ -110,9 +110,9 @@ function paymentFromRow(r: Row, reversalReason?: string): Payment {
 
 async function loadStore(): Promise<StoreData> {
   const { agencyId } = await agencyContext()
-  const [leadRows, customerRows, packageRows, bookingRows, travellerRows, paymentRows, supplierRows, costRows, supplierPaymentRows, documentRows, reversalRows] =
+  const [leadRows, customerRows, packageRows, bookingRows, travellerRows, paymentRows, supplierRows, costRows, supplierPaymentRows, documentRows, bookingProductRows, reversalRows] =
     await Promise.all(['leads','customers','packages','bookings','travellers','payments','suppliers','supplier_costs','supplier_payments','documents'].map(table => rows(table, agencyId))
-      .concat([rows('payment_reversals', agencyId)]))
+      .concat([rows('booking_products', agencyId), rows('payment_reversals', agencyId)]))
   const supplierNames = new Map(supplierRows.map(r => [r.id, r.name]))
   const paidByCost = new Map<string, number>()
   for (const payment of supplierPaymentRows) if (key(payment.status) === 'confirmed') paidByCost.set(payment.supplier_cost_id, (paidByCost.get(payment.supplier_cost_id) || 0) + money(payment.amount_minor))
@@ -121,11 +121,13 @@ async function loadStore(): Promise<StoreData> {
   const travellersById = new Map(travellerRows.map(r => [r.id, r]))
   const paymentsById = new Map(paymentRows.map(r => [r.id, r]))
   const reversalReasonByPayment = new Map<string,string>(reversalRows.map(r => [r.payment_id, r.reason]))
+  const productsByBooking = new Map<string, Row[]>()
+  for (const row of bookingProductRows) productsByBooking.set(row.booking_id, [...(productsByBooking.get(row.booking_id) || []), row])
   return {
     leads:leadRows.map(leadFromRow),
     customers:customerRows.map(customerFromRow),
     packages:packageRows.map(packageFromRow),
-    bookings:bookingRows.map(bookingFromRow),
+    bookings:bookingRows.map(row => { const booking = bookingFromRow(row); const items = productsByBooking.get(row.id) || []; return { ...booking, attachedProducts:items.length ? items.map(item => ({ id:item.product_id || item.id, lineId:item.id, productId:item.product_id || undefined, name:item.product_name, category:item.category, supplier:item.supplier || undefined, quantity:Number(item.quantity || 1), price:money(item.unit_price_minor), lineTotal:money(item.line_total_minor ?? Number(item.unit_price_minor || 0) * Number(item.quantity || 1)) })) : booking.attachedProducts || [] } }),
     travellers:travellerRows.map(travellerFromRow),
     payments:paymentRows.map(r => paymentFromRow(r, reversalReasonByPayment.get(r.id))),
     supplierCosts:costRows.map(r => {
@@ -195,7 +197,8 @@ async function saveStore(data: StoreData, previous?: StoreData) {
       status, supplier_name:r.sourceAgent || null, notes:r.notes || null,
       metadata:{ destination:r.destination, duration:r.duration, estimatedCostMinor:r.estimatedCost == null ? null : minor(r.estimatedCost), departures:r.departures || [], options:r.options || [] } }
   })
-  const bookingRows = changedRecords(data.bookings, previous?.bookings).map(r => {
+  const changedBookings = changedRecords(data.bookings, previous?.bookings)
+  const bookingRows = changedBookings.map(r => {
     const status = ({ Enquiry:'enquiry', 'Pending Confirmation':'reserved', 'In Preparation':'reserved', Confirmed:'confirmed',
       'Ready for Travel':'confirmed', Travelling:'confirmed', Completed:'completed', Cancelled:'cancelled' } as Record<string,string>)[r.status] || 'enquiry'
     return { ...base, id:r.id, booking_ref:r.reference || null, customer_id:r.customerId || null, package_id:r.packageId || null,
@@ -204,6 +207,7 @@ async function saveStore(data: StoreData, previous?: StoreData) {
       currency_code:'NGN', created_by:userId,
       metadata:{ packageName:r.packageName, supplier:r.supplier, travelDetails:r.travelDetails || {}, historical:Boolean(r.historical), uiStatus:r.status, departureId:r.departureId || null, selectedOptionIds:r.selectedOptionIds || [], groupName:r.groupName || null, destination:r.destination || null, discountAmountMinor:minor(r.discountAmount || 0), discountReason:r.discountReason || null, paymentDeadline:r.paymentDeadline || null, attachedProducts:r.attachedProducts || [], pricingSnapshot:r.pricingSnapshot || null } }
   })
+  const bookingProductRows = changedBookings.flatMap(booking => (booking.attachedProducts || []).map(product => { const quantity = Math.max(1, Math.round(Number(product.quantity) || 1)); const unitPrice = Number(product.price) || 0; return { ...base, id:product.lineId || crypto.randomUUID(), booking_id:booking.id, product_id:product.productId || product.id || null, product_name:product.name, category:product.category, supplier:product.supplier || null, quantity, unit_price_minor:minor(unitPrice), line_total_minor:minor(product.lineTotal ?? unitPrice * quantity) } }))
   const travellerRows = changedRecords(data.travellers, previous?.travellers).map(r => ({ ...base, id:r.id, booking_id:r.bookingId || null, customer_id:r.customerId || null,
     full_name:r.name, nationality:r.nationality || null, visa_status:null, passport_expiry:r.passportExpiry || null,
     room_group:r.group || null, metadata:{ uiStatus:r.status, documentsComplete:Boolean(r.documentsComplete), departureId:r.departureId || null, selectedOptionIds:r.selectedOptionIds || [], agreedPrice:r.agreedPrice == null ? null : minor(r.agreedPrice) } }))
@@ -248,6 +252,17 @@ async function saveStore(data: StoreData, previous?: StoreData) {
   }
   await saveRows('packages',existingPackageRows.map(({ capacity, ...row }) => row))
   await saveRows('bookings',bookingRows)
+  const productChangedBookings = changedBookings.filter(booking => (booking.attachedProducts?.length || 0) > 0 || (previous?.bookings.find(item => item.id === booking.id)?.attachedProducts?.length || 0) > 0)
+  if (productChangedBookings.length) {
+    await saveRows('booking_products',bookingProductRows)
+    for (const booking of productChangedBookings) {
+      const keepIds = bookingProductRows.filter(row => row.booking_id === booking.id).map(row => row.id)
+      let query = client().from('booking_products').delete().eq('agency_id', agencyId).eq('booking_id', booking.id)
+      if (keepIds.length) query = query.not('id', 'in', '(' + keepIds.join(',') + ')')
+      const { error } = await query
+      if (error) throw error
+    }
+  }
   await saveRows('travellers',travellerRows)
   await saveRows('supplier_costs',supplierCostRows)
   if (newPayments.length) {

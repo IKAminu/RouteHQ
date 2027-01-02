@@ -113,7 +113,7 @@ export interface Booking {
   discountAmount?: number
   discountReason?: string
   paymentDeadline?: string
-  attachedProducts?: Array<{id:string;name:string;category:string;price:number}>
+  attachedProducts?: Array<{id:string;lineId?:string;productId?:string;name:string;category:string;supplier?:string;quantity?:number;price:number;lineTotal?:number}>
   pricingSnapshot?: BookingPricingSnapshot
 }
 

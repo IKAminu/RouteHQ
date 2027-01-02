@@ -17,8 +17,14 @@ const details: Record<QuickActionType, { title: string; description: string }> =
 }
 
 export function QuickActionModal({ inline = false }: { inline?: boolean } = {}) {
-  const { mode, action, setAction, inlineEditOpen, setInlineEditOpen, actionDefaults, addRecord, updateRecord, editing, setEditing, leads, customers, bookings, packages, payments, travellers, supplierCosts, documents, saveNotice, saveError, dismissSaveNotice } = useAppStore()
+  const { mode, action, setAction, inlineEditOpen, setInlineEditOpen, actionDefaults, addRecord, updateRecord, editing, setEditing, leads, convertLead, customers, bookings, packages, payments, travellers, supplierCosts, documents, saveNotice, saveError, dismissSaveNotice } = useAppStore()
   const [error, setError] = useState('')
+  const [customerMode, setCustomerMode] = useState<'convert' | 'create'>('convert')
+  const [selectedLeadId, setSelectedLeadId] = useState('')
+  const [leadSearch, setLeadSearch] = useState('')
+  const selectedLead = leads.find((lead) => lead.id === selectedLeadId)
+  const convertibleLeads = leads.filter((lead) => !['Converted', 'Lost'].includes(lead.status))
+  const matchingLeads = convertibleLeads.filter((lead) => `${lead.name} ${lead.phone} ${lead.email || ''} ${lead.service} ${lead.city || ''} ${lead.departureLocation || ''}`.toLowerCase().includes(leadSearch.toLowerCase()))
   const [awaitingSave, setAwaitingSave] = useState(false)
   const [paymentPurposeType, setPaymentPurposeType] = useState<'package' | 'custom'>('package')
   const [bookingPackageId, setBookingPackageId] = useState(actionDefaults.packageId || '')
@@ -44,8 +50,9 @@ export function QuickActionModal({ inline = false }: { inline?: boolean } = {}) 
     setTravellerCustomerId(actionDefaults.customerId || null)
     setTravellerName(actionDefaults.name || null)
     setPaymentPurposeType('package')
-  }, [action, actionDefaults])
-  const close = () => { setAwaitingSave(false); setInlineEditOpen(false); setAction(null); setEditing(null); setError(''); setPaymentPurposeType('package'); setBookingPackageId(''); setBookingPackageName(''); setBookingAgreedPrice(''); setPaymentBookingId(''); setTravellerBookingId(''); setTravellerCustomerId(null); setTravellerName(null) }
+    if (action === 'customer' && !editing) { setCustomerMode('convert'); setSelectedLeadId(''); setLeadSearch('') }
+  }, [action, actionDefaults, editing])
+  const close = () => { setAwaitingSave(false); setInlineEditOpen(false); setAction(null); setEditing(null); setError(''); setPaymentPurposeType('package'); setBookingPackageId(''); setBookingPackageName(''); setBookingAgreedPrice(''); setPaymentBookingId(''); setTravellerBookingId(''); setTravellerCustomerId(null); setTravellerName(null); setSelectedLeadId(''); setLeadSearch(''); setCustomerMode('convert') }
 
   useEffect(() => {
     if (!inline || !awaitingSave) return
@@ -74,6 +81,13 @@ export function QuickActionModal({ inline = false }: { inline?: boolean } = {}) 
   const submit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
     const values = Object.fromEntries(new FormData(event.currentTarget).entries()) as Record<string, string>
+    if (action === 'customer' && !isEditing && customerMode === 'convert') {
+      if (!selectedLead) return setError('Select an eligible lead to convert.')
+      if (customers.some((customer) => customer.leadId === selectedLead.id)) return setError('This lead is already linked to a customer profile.')
+      convertLead(selectedLead.id)
+      close()
+      return
+    }
     if (!values.name && (action === 'lead' || action === 'customer' || action === 'traveller')) return setError('Please enter a full name.')
     if (action === 'traveller' && !isEditing && !values.bookingId) return setError('Select the booking this traveller belongs to.')
     if (action === 'traveller' && values.customerId && !customers.some((customer) => customer.id === values.customerId)) return setError('Select a valid customer profile.')
@@ -159,10 +173,33 @@ export function QuickActionModal({ inline = false }: { inline?: boolean } = {}) 
         <Field label="Follow-up date"><Input name="followUp" type="date" defaultValue={value('followUp')} /></Field>
         <Field label="Status"><Select name="status" defaultValue={value('status', 'New')}><option>New</option><option>Contacted</option><option>Follow-up Required</option><option>Interested</option><option>Nurture</option><option>Not Interested</option><option>Lost</option></Select></Field>
       </>}
-      {action === 'customer' && <>
-        <Field label="Nationality"><Input name="nationality" defaultValue={value('nationality', 'Nigerian')} /></Field>
-        <Field label="City"><Input name="city" defaultValue={value('city')} /></Field>
-        <Field label="Customer type"><Select name="historical" defaultValue={value('historical', 'false')}><option value="false">Current customer</option><option value="true">Historical customer</option></Select></Field>
+      {action === 'customer' && !isEditing && <div className="customer-mode-switch" role="group" aria-label="Customer creation method">
+        <button type="button" className={customerMode === 'convert' ? 'active' : ''} aria-pressed={customerMode === 'convert'} onClick={() => { setCustomerMode('convert'); setError('') }}>Convert existing lead</button>
+        <button type="button" className={customerMode === 'create' ? 'active' : ''} aria-pressed={customerMode === 'create'} onClick={() => { setCustomerMode('create'); setError('') }}>Create new customer</button>
+      </div>}
+      {action === 'customer' && !isEditing && customerMode === 'convert' && <>
+        <div className="customer-form-section"><strong>Find an existing lead</strong><span>Conversion continues through RouteHQ’s existing customer-and-first-booking workflow.</span></div>
+        <Field label="Search leads"><Input value={leadSearch} onChange={(event) => setLeadSearch(event.target.value)} placeholder="Search by name, phone, email or service" /></Field>
+        <Field label="Lead to convert"><Select value={selectedLeadId} onChange={(event) => setSelectedLeadId(event.target.value)} required><option value="">Select a lead</option>{matchingLeads.map((lead) => <option key={lead.id} value={lead.id}>{lead.name} · {lead.phone} · {lead.service}</option>)}</Select></Field>
+        {selectedLead ? <div className="customer-lead-summary">
+          <div className="customer-lead-summary-head"><strong>{selectedLead.name}</strong><span>{selectedLead.reference}</span></div>
+          <div className="customer-lead-summary-grid">
+            <div><span>Phone</span><strong>{selectedLead.phone || 'Not provided'}</strong></div>
+            <div><span>Email</span><strong>{selectedLead.email || 'Not provided'}</strong></div>
+            <div><span>Service</span><strong>{selectedLead.service || 'General Travel'}</strong></div>
+            <div><span>Lead source</span><strong>{selectedLead.source || 'Not recorded'}</strong></div>
+            <div><span>Location</span><strong>{[selectedLead.city, selectedLead.state, selectedLead.departureLocation].filter(Boolean).join(', ') || 'Not recorded'}</strong></div>
+            <div><span>Travel period</span><strong>{selectedLead.travelPeriod || 'Not specified'}</strong></div>
+          </div>
+        </div> : <p className="customer-form-hint">{convertibleLeads.length ? 'Choose a lead to review its details before conversion.' : 'There are no eligible leads to convert.'}</p>}
+      </>}
+      {action === 'customer' && (isEditing || customerMode === 'create') && <>
+        <div className="customer-form-section"><strong>Customer information</strong><span>Create a customer profile directly, without requiring an enquiry record.</span></div>
+        <Field label="Full name"><Input name="name" defaultValue={value('name')} autoFocus required placeholder="Customer’s full name" /></Field>
+        <Field label="Phone number"><Input name="phone" type="tel" defaultValue={value('phone')} required placeholder="+234 803 000 0000" /></Field>
+        <Field label="Email address (optional)"><Input name="email" type="email" defaultValue={value('email')} placeholder="name@example.com" /></Field>
+        <Field label="Nationality"><Select name="nationality" defaultValue={value('nationality', 'Nigerian')}><option>Nigerian</option><option>British</option><option>American</option><option>Emirati</option><option>Saudi</option><option>Other</option></Select></Field>
+        <Field label="City"><Input name="city" list="customer-city-options" defaultValue={value('city')} placeholder="e.g. Kano" /><datalist id="customer-city-options"><option value="Kano" /><option value="Abuja" /><option value="Lagos" /><option value="Kaduna" /><option value="Port Harcourt" /></datalist></Field>
       </>}
       {action === 'booking' && <>
         <Field label="Airline"><Input name="airline" defaultValue={value('airline')} placeholder="Airline name" /></Field>
@@ -274,7 +311,7 @@ export function QuickActionModal({ inline = false }: { inline?: boolean } = {}) 
         <Field label="Travel status"><Select name="status" defaultValue={value('status', 'Not Started')}><option>Not Started</option><option>Documents Pending</option><option>Documents Complete</option><option>Ready for Travel</option><option>Departed</option><option>Abroad</option><option>Returned</option></Select></Field>
       </>}
       {error && <p className="form-error" role="alert">{error}</p>}
-      <div className="form-actions"><Button type="button" variant="secondary" onClick={close} disabled={awaitingSave}>Cancel</Button><Button type="submit" disabled={awaitingSave}>{awaitingSave ? 'Saving…' : isEditing ? 'Save changes' : mode === 'demo' ? 'Save demo record' : 'Save record'}</Button></div>
+      <div className="form-actions"><Button type="button" variant="secondary" onClick={close} disabled={awaitingSave}>Cancel</Button><Button type="submit" disabled={awaitingSave}>{awaitingSave ? 'Saving…' : isEditing ? 'Save changes' : action === 'customer' && customerMode === 'convert' ? 'Continue to booking' : mode === 'demo' ? 'Save demo record' : 'Create customer'}</Button></div>
     </form>
   return inline ? <section className="record-inline-editor"><div className="record-inline-editor-heading"><strong>{isEditing ? `Edit ${details[action].title.replace(/^(Add|Create) /, '')}` : details[action].title}</strong><span>{awaitingSave ? 'Saving your changes to this agency record…' : 'Changes are saved to this agency record.'}</span></div>{form}</section> : <Modal title={isEditing ? `Edit ${action}` : details[action].title} description={details[action].description} onClose={close}>{form}</Modal>
 }

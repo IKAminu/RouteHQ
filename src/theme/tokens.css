@@ -39,20 +39,24 @@
 }
 
 :root {
-  --lead-accent: #1D6FA5;
-  --lead-accent-hover: #155884;
-  --lead-glass: rgba(244,248,250,.9);
-  --lead-glass-footer: rgba(244,248,250,.96);
-  --lead-glass-border: rgba(255,255,255,.72);
-  --lead-text: #1E293B;
-  --lead-label: #475569;
-  --lead-muted: #64748B;
-  --lead-placeholder: #94A3B8;
-  --lead-input: rgba(255,255,255,.94);
-  --lead-input-border: #CBD5E1;
-  --lead-divider: rgba(148,163,184,.28);
-  --lead-success: #166534;
-  --lead-success-fill: #DCFCE7;
+  --lead-accent: #C96525;
+  --lead-accent-hover: #A94F1C;
+  --lead-accent-contrast: #FFFFFF;
+  --lead-glass: rgba(245,244,241,.94);
+  --lead-glass-footer: rgba(245,244,241,.98);
+  --lead-glass-border: rgba(255,255,255,.8);
+  --lead-text: #25282D;
+  --lead-label: #555B63;
+  --lead-muted: #737982;
+  --lead-placeholder: #9298A1;
+  --lead-input: rgba(255,255,255,.96);
+  --lead-input-border: #D0D2D5;
+  --lead-prefix-bg: #E8E7E3;
+  --lead-chip-bg: #F0EFEC;
+  --lead-chip-border: #D7D5D0;
+  --lead-chip-selected: #F5E4D8;
+  --lead-divider: rgba(75,79,84,.18);
+  --lead-status-success: #28764B;
   color-scheme: light;
   --background: #F4F5F7;
   --surface: #FFFFFF;
@@ -121,18 +125,24 @@
 
 :root[data-theme='dark'] {
   color-scheme: dark;
-  --lead-glass: rgba(10,14,20,.9);
-  --lead-glass-footer: rgba(10,14,20,.96);
-  --lead-glass-border: rgba(255,255,255,.14);
-  --lead-text: #F8FAFC;
-  --lead-label: #CBD5E1;
-  --lead-muted: #94A3B8;
-  --lead-placeholder: #94A3B8;
-  --lead-input: rgba(30,41,59,.88);
-  --lead-input-border: #475569;
-  --lead-divider: rgba(148,163,184,.2);
-  --lead-success: #166534;
-  --lead-success-fill: #DCFCE7;
+  --lead-accent: #E47A38;
+  --lead-accent-hover: #F08B4B;
+  --lead-accent-contrast: #171717;
+  --lead-glass: rgba(25,27,30,.97);
+  --lead-glass-footer: rgba(25,27,30,.99);
+  --lead-glass-border: rgba(255,255,255,.12);
+  --lead-text: #ECEDEF;
+  --lead-label: #C0C4CA;
+  --lead-muted: #9298A1;
+  --lead-placeholder: #858B94;
+  --lead-input: #202328;
+  --lead-input-border: #41464E;
+  --lead-prefix-bg: #2A2E34;
+  --lead-chip-bg: #2A2E34;
+  --lead-chip-border: #484E57;
+  --lead-chip-selected: #3A2B23;
+  --lead-divider: rgba(210,214,220,.14);
+  --lead-status-success: #91D4AA;
   --background: #0B0D10;
   --surface: #14181E;
   --surface-2: #1B2027;

@@ -23,6 +23,7 @@ export function QuickActionModal({ inline = false }: { inline?: boolean } = {}) 
   const [leadService, setLeadService] = useState('General Travel')
   const [leadProducts, setLeadProducts] = useState<string[]>([])
   const [leadStatus, setLeadStatus] = useState('New')
+  const [leadDocumentStatus, setLeadDocumentStatus] = useState('')
   const [awaitingSave, setAwaitingSave] = useState(false)
   const [paymentPurposeType, setPaymentPurposeType] = useState<'package' | 'custom'>('package')
   const [bookingPackageId, setBookingPackageId] = useState(actionDefaults.packageId || '')
@@ -80,7 +81,7 @@ export function QuickActionModal({ inline = false }: { inline?: boolean } = {}) 
     document: documents.find((item) => item.id === editing.id),
   }[action]) : undefined
   const isEditing = Boolean(current)
-  useEffect(() => { if (action !== 'lead') return; setLeadService(String((current as unknown as Record<string, unknown> | undefined)?.service || actionDefaults.service || 'General Travel')); setLeadProducts((current as unknown as { products?: string[] } | undefined)?.products || []); setLeadStatus(String((current as unknown as Record<string, unknown> | undefined)?.status || 'New')) }, [action, editing?.id])
+  useEffect(() => { if (action !== 'lead') return; setLeadService(String((current as unknown as Record<string, unknown> | undefined)?.service || actionDefaults.service || 'General Travel')); setLeadProducts((current as unknown as { products?: string[] } | undefined)?.products || []); setLeadStatus(String((current as unknown as Record<string, unknown> | undefined)?.status || 'New')); setLeadDocumentStatus(String((current as unknown as Record<string, unknown> | undefined)?.documentStatus || '')) }, [action, editing?.id])
 
   useEffect(() => {
     if (action === 'package') {
@@ -237,7 +238,7 @@ export function QuickActionModal({ inline = false }: { inline?: boolean } = {}) 
               <div className="lead-service-segment" role="radiogroup" aria-labelledby="lead-service-label">{['Umrah','Hajj','General Travel','Other Tours'].map(service=><button type="button" role="radio" aria-checked={leadService===service} className={leadService===service?'is-selected':''} key={service} onClick={()=>setLeadService(service)}>{service}</button>)}</div><input type="hidden" name="service" value={leadService}/>
             </div>
             <div className="lead-field"><span className="lead-field-label" id="lead-products-label">Products</span>
-              <div className="lead-product-picker" role="group" aria-labelledby="lead-products-label">{['Visa Processing','Flight Booking','Travel Insurance','Hotel Accommodation','Other Products'].map(product=><button type="button" key={product} className={leadProducts.includes(product)?'is-selected':''} aria-pressed={leadProducts.includes(product)} onClick={()=>setLeadProducts(items=>items.includes(product)?items.filter(item=>item!==product):[...items,product])}><span className="lead-product-check">{leadProducts.includes(product)?<Check size={12}/>:null}</span>{product}</button>)}</div><input type="hidden" name="products" value={leadProducts.join('|')}/>
+              <div className="lead-product-picker" role="group" aria-labelledby="lead-products-label">{['Visa Processing','Flight Booking','Travel Insurance','Hotel Accommodation','Other Products'].map(product=><button type="button" key={product} className={leadProducts.includes(product)?'is-selected':''} aria-pressed={leadProducts.includes(product)} onClick={()=>setLeadProducts(items=>items.includes(product)?items.filter(item=>item!==product):[...items,product])}><span className="lead-product-check">{leadProducts.includes(product)?<Check size={12}/>:null}</span>{product}</button>)}</div><input type="hidden" name="products" value={leadProducts.join('|')}/><input type="hidden" name="travelPeriod" value={value('travelPeriod', 'Flexible')}/>
             </div>
             <Field label="Time of Interest"><Select name="travelTiming" defaultValue={value('travelTiming')}><option value="">Not specified</option><option>Immediate (&lt; 2 Weeks)</option><option>Within 1-2 Months</option><option>3-6 Months</option><option>Flexible / Exploring</option></Select></Field>
             <Field label="Payment Plan"><Select name="paymentPlan" defaultValue={value('paymentPlan')}><option value="">Not specified</option><option>Full Upfront Payment</option><option>Deposit + Balance</option><option>Installment Plan (3 Parts)</option><option>Corporate Invoice</option></Select></Field>
@@ -247,9 +248,9 @@ export function QuickActionModal({ inline = false }: { inline?: boolean } = {}) 
           <div className="lead-grid lead-grid-three">
             <Field label="Preferred Departure Date"><div className="lead-date-control"><Input name="preferredDepartureDate" type="date" defaultValue={value('preferredDepartureDate')}/><CalendarDays size={15}/></div></Field>
             <Field label="Departure From"><Select name="departureLocation" defaultValue={value('departureLocation')}><option value="">Select departure airport</option><option>Abuja (ABV - Nnamdi Azikiwe)</option><option>Kano (KAN - Mallam Aminu Kano)</option><option>Lagos (LOS - Murtala Muhammed)</option><option>Kaduna (KAD)</option><option>Port Harcourt (PHC)</option><option>Other / Not decided</option></Select></Field>
-            <Field label="Document Status"><Select name="documentStatus" defaultValue={value('documentStatus')}><option value="">Not specified</option><option>Passport Ready (Valid &gt; 6 months)</option><option>Passport Renewal Needed</option><option>No Passport Yet</option><option>Documents Under Review</option></Select></Field>
+            <Field label="Document Status"><Select name="documentStatus" value={leadDocumentStatus} onChange={event=>setLeadDocumentStatus(event.target.value)}><option value="">Not specified</option><option>Passport Ready (Valid &gt; 6 months)</option><option>Passport Renewal Needed</option><option>No Passport Yet</option><option>Documents Under Review</option></Select></Field>
           </div>
-          {value('documentStatus') === 'Passport Ready (Valid > 6 months)' && <p className="lead-document-ready"><CheckCircle2 size={14}/> All Required Documents Ready</p>}
+          {leadDocumentStatus === 'Passport Ready (Valid > 6 months)' && <p className="lead-document-ready"><CheckCircle2 size={14}/> All Required Documents Ready</p>}
         </section>
         <section className="lead-form-section lead-form-section-last"><div className="lead-section-heading"><Building2 size={17}/><h3>Internal &amp; General</h3></div>
           <div className="lead-grid lead-grid-four">

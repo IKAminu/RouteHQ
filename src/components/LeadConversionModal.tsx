@@ -9,7 +9,6 @@ type TravellerRow = { name: string; group: string }
 export function LeadConversionModal() {
   const { conversionLeadId, leads, customers, packages, completeLeadConversion, cancelLeadConversion } = useAppStore()
   const lead = leads.find(item => item.id === conversionLeadId)
-  const existingCustomer = customers.find(item => item.leadId === conversionLeadId)
   const availablePackages = packages.filter(item => item.status === 'Active' && (item.availability == null || item.availability > 0))
   const [packageId, setPackageId] = useState('')
   const [packageName, setPackageName] = useState('')
@@ -76,8 +75,9 @@ export function LeadConversionModal() {
     setDepartureId('')
     setDepartureDate(item?.departureDate || lead.preferredDepartureDate || '')
     setReturnDate(item?.returnDate || '')
-    setSelectedOptionIds((item?.options || []).filter(option => option.required).map(option => option.id))
-    setPrice(item ? String(item.price * partySize) : '')
+    const requiredOptions = (item?.options || []).filter(option => option.required)
+    setSelectedOptionIds(requiredOptions.map(option => option.id))
+    setPrice(item ? String((item.price + requiredOptions.reduce((sum, option) => sum + option.price, 0)) * partySize) : '')
     setPriceEdited(false)
   }
   const selectDeparture = (nextId: string) => {

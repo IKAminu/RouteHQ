@@ -66,7 +66,8 @@ export function QuickActionModal({ inline = false }: { inline?: boolean } = {}) 
   useEffect(() => {
     setBookingPackageId(actionDefaults.packageId || '')
     setBookingCustomerId(actionDefaults.customerId || '')
-    setBookingCustomerSearch('')
+    const defaultCustomer = customers.find(customer => customer.id === actionDefaults.customerId)
+    setBookingCustomerSearch(defaultCustomer ? `${defaultCustomer.name} · ${defaultCustomer.reference}` : '')
     setBookingType(actionDefaults.packageId ? 'package' : 'custom')
     setAttachedProductIds([])
     setBookingGroupName('')
@@ -262,9 +263,7 @@ export function QuickActionModal({ inline = false }: { inline?: boolean } = {}) 
     else createdRecordId = addRecord(action, values)
     if (action === 'customer' && returnToBooking && createdRecordId) {
       setReturnToBooking(false)
-      setBookingCustomerId(createdRecordId)
-      setBookingCustomerSearch(values.name || '')
-      setAction('booking')
+      setAction('booking', { customerId: createdRecordId })
       setError('')
       return
     }

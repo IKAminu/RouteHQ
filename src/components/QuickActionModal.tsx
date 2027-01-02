@@ -130,24 +130,30 @@ export function QuickActionModal({ inline = false }: { inline?: boolean } = {}) 
     if (action === 'booking') {
       const booking = current as Booking | undefined
       const partySize = booking?.partySize || 1
-      setBookingType(booking?.packageId ? 'package' : 'custom')
-      setBookingPackageId(booking?.packageId || '')
-      setBookingPackageName(booking?.packageName || '')
+      const packageForBooking = packages.find(item => item.id === (booking?.packageId || actionDefaults.packageId))
+      const defaultOptionIds = Array.from(new Set([...(booking?.selectedOptionIds || []), ...(packageForBooking?.options || []).filter(option => option.required).map(option => option.id)]))
+      const basePrice = booking?.pricingSnapshot?.basePricePerTraveller ?? packageForBooking?.departures?.find(item => item.id === booking?.departureId)?.price ?? packageForBooking?.price ?? 0
+      const optionPrice = (ids: string[]) => (packageForBooking?.options || []).filter(option => ids.includes(option.id)).reduce((sum, option) => sum + option.price, 0)
+      setBookingType(booking?.packageId || actionDefaults.packageId ? 'package' : 'custom')
+      setBookingPackageId(booking?.packageId || actionDefaults.packageId || '')
+      setBookingPackageName(booking?.packageName || packageForBooking?.name || '')
       setBookingGroupName(booking?.groupName || '')
       setBookingPartySize(partySize)
-      setServiceTags((booking?.travelDetails?.additionalServices || '').split(',').map(item=>item.trim()).filter(Boolean))
+      setServiceTags((booking?.travelDetails?.additionalServices || '').split(',').map(item => item.trim()).filter(Boolean))
       setServiceDraft('')
-      setBookingGroupName(booking?.groupName || '')
       setBookingPriceManuallyEdited(Boolean(booking && (!booking.pricingSnapshot || booking.pricingSnapshot.manualOverride)))
-      setBookingDepartureDate(booking?.departureDate || '')
-      setBookingReturnDate(booking?.returnDate || '')
+      setBookingDepartureDate(booking?.departureDate || packageForBooking?.departureDate || '')
+      setBookingReturnDate(booking?.returnDate || packageForBooking?.returnDate || '')
       setSelectedDepartureId(booking?.departureId || '')
-      setSelectedOptionIds(Array.from(new Set([...(booking?.selectedOptionIds || []), ...(packages.find(item=>item.id===booking?.packageId)?.options || []).filter(option=>option.required).map(option=>option.id)])))
+      setSelectedOptionIds(defaultOptionIds)
       setTravellerOptionIds([])
       const existingTravellers = booking ? travellers.filter(item => item.bookingId === booking.id) : []
       setBookingTravellerRows(existingTravellers.length
-        ? existingTravellers.map(item => ({ id:item.id, name:item.name, nationality:item.nationality || 'Nigerian', group:item.group || '', selectedOptionIds:item.selectedOptionIds || [], agreedPrice:String(item.agreedPrice ?? '') }))
-        : Array.from({ length:partySize }, () => ({ name:'', nationality:'Nigerian', group:'', selectedOptionIds:[], agreedPrice:'' })))
+        ? existingTravellers.map(item => {
+            const ids = item.selectedOptionIds?.length ? item.selectedOptionIds : defaultOptionIds
+            return { id: item.id, name: item.name, nationality: item.nationality || 'Nigerian', group: item.group || '', selectedOptionIds: ids, agreedPrice: String(item.agreedPrice ?? basePrice + optionPrice(ids)) }
+          })
+        : Array.from({ length: partySize }, () => ({ name: '', nationality: 'Nigerian', group: '', selectedOptionIds: defaultOptionIds, agreedPrice: String(basePrice + optionPrice(defaultOptionIds)) })))
     }
   }, [action, editing?.id])
   useEffect(() => {

@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react'
-import { Building2, BriefcaseBusiness, CalendarDays, Check, CheckCircle2, Plane, PlusCircle, UserRound, UserRoundCheck, UserRoundPlus, Package, Tag, X, Search } from 'lucide-react'
+import { Building2, BriefcaseBusiness, CalendarDays, Check, CheckCircle2, Plane, PlusCircle, UserRound, UserRoundCheck, UserRoundPlus, Users, Package, Tag, X, Search } from 'lucide-react'
 import { useAppStore } from '@/hooks/useAppStore'
 import { Button, Field, Input, Modal, Select } from '@/components/ui'
 import { money, todayDate } from '@/lib/business'

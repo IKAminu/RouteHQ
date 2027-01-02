@@ -37,6 +37,8 @@ export function QuickActionModal({ inline = false }: { inline?: boolean } = {}) 
   const [bookingCustomerId, setBookingCustomerId] = useState(actionDefaults.customerId || '')
   const [bookingCustomerSearch, setBookingCustomerSearch] = useState('')
   const [bookingGroupName, setBookingGroupName] = useState('')
+  const [serviceTags, setServiceTags] = useState<string[]>([])
+  const [serviceDraft, setServiceDraft] = useState('')
   const [returnToBooking, setReturnToBooking] = useState(false)
   const [catalogProducts, setCatalogProducts] = useState<Array<{id:string;name:string;category:string;price_minor:number;status:string}>>([])
   const [attachedProductIds, setAttachedProductIds] = useState<string[]>([])
@@ -129,6 +131,9 @@ export function QuickActionModal({ inline = false }: { inline?: boolean } = {}) 
       const booking = current as Booking | undefined
       const partySize = booking?.partySize || 1
       setBookingPartySize(partySize)
+      setServiceTags((booking?.travelDetails?.additionalServices || '').split(',').map(item=>item.trim()).filter(Boolean))
+      setServiceDraft('')
+      setBookingGroupName(booking?.groupName || '')
       setBookingPriceManuallyEdited(Boolean(booking && (!booking.pricingSnapshot || booking.pricingSnapshot.manualOverride)))
       setBookingDepartureDate(booking?.departureDate || '')
       setBookingReturnDate(booking?.returnDate || '')
@@ -374,7 +379,7 @@ export function QuickActionModal({ inline = false }: { inline?: boolean } = {}) 
           <section className="booking-form-section">
             <div className="booking-section-heading"><Building2 size={17}/><div><h3>4. Accommodation &amp; Services</h3><p>Capture hotels, transfers and special arrangements.</p></div></div>
             <Field label="Accommodation"><Input name="accommodation" defaultValue={value('accommodation')} placeholder="Hotel, room type and stay duration"/></Field>
-            <Field label="Additional services"><Input name="additionalServices" defaultValue={value('additionalServices')} placeholder="Airport transfer, tours, insurance…"/></Field>
+            <Field label="Additional services"><div className="booking-service-editor"><div className="booking-service-chips">{serviceTags.map(tag=><span key={tag}>{tag}<button type="button" aria-label={`Remove ${tag}`} onClick={()=>setServiceTags(tags=>tags.filter(item=>item!==tag))}><X size={12}/></button></span>)}</div><div className="booking-service-add"><Input value={serviceDraft} onChange={event=>setServiceDraft(event.target.value)} placeholder="e.g. Airport transfer"/><Button type="button" variant="secondary" disabled={!serviceDraft.trim()||serviceTags.includes(serviceDraft.trim())} onClick={()=>{setServiceTags(tags=>[...tags,serviceDraft.trim()]);setServiceDraft('')}}><PlusCircle size={14}/> Add service</Button></div><input type="hidden" name="additionalServices" value={serviceTags.join(', ')}/></div></Field>
             <Field label="Travel instructions"><textarea className="input" name="instructions" rows={3} defaultValue={value('instructions')} placeholder="Special requests, dietary needs, accessibility or check-in instructions…"/></Field>
           </section>
           <section className="booking-form-section booking-form-section-last">

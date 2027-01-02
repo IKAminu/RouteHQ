@@ -3,8 +3,31 @@ import type { Booking, Payment, SupplierCost, Traveller } from '@/types'
 export const money = (amount: number) =>
   new Intl.NumberFormat('en-NG', { style: 'currency', currency: 'NGN', maximumFractionDigits: 0 }).format(amount)
 
-export const shortDate = (date: string) =>
-  new Intl.DateTimeFormat('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }).format(new Date(`${date}T12:00:00`))
+export const shortDate = (value: string | null | undefined) => {
+  const raw = typeof value === 'string' ? value.trim() : ''
+  if (!raw) return 'Date unavailable'
+
+  // Date columns are usually YYYY-MM-DD, while timestamp columns may contain
+  // a full ISO value. Parse each shape deliberately instead of appending a
+  // time suffix to values that may already include one.
+  const dateOnlyMatch = raw.match(/^(\d{4})-(\d{2})-(\d{2})$/)
+  let parsed: Date
+  if (dateOnlyMatch) {
+    const year = Number(dateOnlyMatch[1])
+    const month = Number(dateOnlyMatch[2])
+    const day = Number(dateOnlyMatch[3])
+    parsed = new Date(year, month - 1, day, 12)
+    if (parsed.getFullYear() !== year || parsed.getMonth() !== month - 1 || parsed.getDate() !== day) {
+      return 'Date unavailable'
+    }
+  } else {
+    parsed = new Date(raw)
+  }
+
+  if (!Number.isFinite(parsed.getTime())) return 'Date unavailable'
+
+  return new Intl.DateTimeFormat('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }).format(parsed)
+}
 
 export const confirmedPaid = (bookingId: string, payments: Payment[]) =>
   payments.filter((payment) => payment.bookingId === bookingId && payment.status === 'Confirmed').reduce((sum, payment) => sum + payment.amount, 0)

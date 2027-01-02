@@ -130,6 +130,10 @@ export function QuickActionModal({ inline = false }: { inline?: boolean } = {}) 
     if (action === 'booking') {
       const booking = current as Booking | undefined
       const partySize = booking?.partySize || 1
+      setBookingType(booking?.packageId ? 'package' : 'custom')
+      setBookingPackageId(booking?.packageId || '')
+      setBookingPackageName(booking?.packageName || '')
+      setBookingGroupName(booking?.groupName || '')
       setBookingPartySize(partySize)
       setServiceTags((booking?.travelDetails?.additionalServices || '').split(',').map(item=>item.trim()).filter(Boolean))
       setServiceDraft('')

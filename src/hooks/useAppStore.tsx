@@ -534,13 +534,12 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
         const selectedPackage = packages.find(item => item.id === existing.packageId)
         const selectedIds = (values.selectedOptionIds || '').split(',').map(value => value.trim()).filter(Boolean)
         const agreedTotal = Number(values.agreedPrice)
+        let attachedProducts: NonNullable<Booking['attachedProducts']> = []
+        try { attachedProducts = values.attachedProductsJson ? JSON.parse(values.attachedProductsJson) : existing.attachedProducts || [] } catch { attachedProducts = existing.attachedProducts || [] }
         const productsTotal = attachedProducts.reduce((sum,item)=>sum+Number(item.price||0),0)
         const basePricePerTraveller = selectedPackage ? (selectedPackage.departures?.find(departure => departure.id === values.departureId)?.price ?? selectedPackage.price) : Math.max(0,(agreedTotal-productsTotal)/nextPartySize)
         const addOnsPerTraveller = (selectedPackage?.options || []).filter(option => selectedIds.includes(option.id)).reduce((sum, option) => sum + option.price, 0)
-        const agreedTotal = Number(values.agreedPrice)
-        const calculatedTotal = (basePricePerTraveller + addOnsPerTraveller) * nextPartySize
-        let attachedProducts: NonNullable<Booking['attachedProducts']> = []
-      try { attachedProducts = values.attachedProductsJson ? JSON.parse(values.attachedProductsJson) : existing.attachedProducts || [] } catch { attachedProducts = existing.attachedProducts || [] }
+        const calculatedTotal = (basePricePerTraveller + addOnsPerTraveller) * nextPartySize + productsTotal
       const updatedBooking: Booking = { ...existing, groupName:values.groupName?.trim() || undefined, attachedProducts, packageName: values.packageName, agreedPrice: agreedTotal, partySize: nextPartySize, departureDate: values.departureDate, returnDate: values.returnDate, status: nextStatus, departureId:values.departureId || undefined, selectedOptionIds:selectedIds, pricingSnapshot:{basePricePerTraveller,addOnsPerTraveller,calculatedTotal,agreedTotal,partySize:nextPartySize,manualOverride:Math.abs(agreedTotal-calculatedTotal)>0.01,currency:'NGN',capturedAt:new Date().toISOString()}, travelDetails: { airline:values.airline || undefined, flightNumber:values.flightNumber || undefined, pnr:values.pnr || undefined, departureAirport:values.departureAirport || undefined, arrivalAirport:values.arrivalAirport || undefined, departureTime:values.departureTime || undefined, arrivalTime:values.arrivalTime || undefined, terminal:values.terminal || undefined, ticketNumber:values.ticketNumber || undefined, accommodation:values.accommodation || undefined, additionalServices:values.additionalServices || undefined, instructions:values.instructions || undefined } }
         setBookings(items => items.map(item => item.id === recordId ? updatedBooking : item))
         let enteredTravellers: Array<{id?:string;name?:string;nationality?:string;group?:string}> = []

@@ -51,6 +51,7 @@ export function QuickActionModal({ inline = false }: { inline?: boolean } = {}) 
   const [bookingPaymentDeadline, setBookingPaymentDeadline] = useState('')
   const [bookingDestination, setBookingDestination] = useState('')
   const [recordDepositNow, setRecordDepositNow] = useState(false)
+  const [canRecordPayment, setCanRecordPayment] = useState(false)
   const [bookingDepositAmount, setBookingDepositAmount] = useState('')
   const [bookingDepositDate, setBookingDepositDate] = useState(todayDate())
   const [bookingDepositMethod, setBookingDepositMethod] = useState<Payment['method']>('Bank Transfer')
@@ -180,6 +181,22 @@ export function QuickActionModal({ inline = false }: { inline?: boolean } = {}) 
         : Array.from({ length: partySize }, () => ({ name: '', nationality: 'Nigerian', group: '', selectedOptionIds: defaultOptionIds, agreedPrice: String(basePrice + optionPrice(defaultOptionIds)) })))
     }
   }, [action, editing?.id])
+  useEffect(() => {
+    let active = true
+    if (action !== 'booking' || !supabase) { setCanRecordPayment(false); return () => { active = false } }
+    void (async () => {
+      try {
+        const { data, error } = await supabase.rpc('get_my_agency_context')
+        if (error) throw error
+        const context = Array.isArray(data) ? data[0] : data
+        if (active) setCanRecordPayment(['agency_owner','administrator','finance_officer','manager'].includes(String(context?.role_code || '')))
+      } catch {
+        if (active) setCanRecordPayment(false)
+      }
+    })()
+    return () => { active = false }
+  }, [action])
+
   useEffect(() => {
     if (action === 'traveller') {
       const traveller = editing?.type === 'traveller' ? travellers.find(item => item.id === editing.id) : undefined
@@ -402,6 +419,7 @@ export function QuickActionModal({ inline = false }: { inline?: boolean } = {}) 
       </>}
       {action === 'booking' && <BookingForm
         isEditing={isEditing}
+        canRecordPayment={canRecordPayment}
         current={current as Booking | undefined}
         customers={customers}
         packages={packages}

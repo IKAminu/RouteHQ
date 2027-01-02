@@ -1,8 +1,9 @@
 import { useEffect, useState, type FormEvent } from 'react'
-import { Building2, BriefcaseBusiness, CalendarDays, Check, CheckCircle2, Plane, PlusCircle, UserRound, UserRoundCheck, UserRoundPlus } from 'lucide-react'
+import { Building2, BriefcaseBusiness, CalendarDays, Check, CheckCircle2, Plane, PlusCircle, UserRound, UserRoundCheck, UserRoundPlus, Package, Tag, X, Search } from 'lucide-react'
 import { useAppStore } from '@/hooks/useAppStore'
 import { Button, Field, Input, Modal, Select } from '@/components/ui'
 import { money, todayDate } from '@/lib/business'
+import { supabase } from '@/lib/supabase'
 import type { Booking, PackageDeparture, PackageOption, QuickActionType } from '@/types'
 
 const details: Record<QuickActionType, { title: string; description: string }> = {
@@ -32,6 +33,12 @@ export function QuickActionModal({ inline = false }: { inline?: boolean } = {}) 
   const [awaitingSave, setAwaitingSave] = useState(false)
   const [paymentPurposeType, setPaymentPurposeType] = useState<'package' | 'custom'>('package')
   const [bookingPackageId, setBookingPackageId] = useState(actionDefaults.packageId || '')
+  const [bookingType, setBookingType] = useState<'package'|'custom'>('package')
+  const [bookingCustomerId, setBookingCustomerId] = useState(actionDefaults.customerId || '')
+  const [bookingCustomerSearch, setBookingCustomerSearch] = useState('')
+  const [bookingGroupName, setBookingGroupName] = useState('')
+  const [catalogProducts, setCatalogProducts] = useState<Array<{id:string;name:string;category:string;price_minor:number;status:string}>>([])
+  const [attachedProductIds, setAttachedProductIds] = useState<string[]>([])
   const [bookingPackageName, setBookingPackageName] = useState(actionDefaults.packageName || '')
   const [bookingAgreedPrice, setBookingAgreedPrice] = useState(actionDefaults.agreedPrice || '')
   const [bookingPriceManuallyEdited, setBookingPriceManuallyEdited] = useState(false)
@@ -57,6 +64,11 @@ export function QuickActionModal({ inline = false }: { inline?: boolean } = {}) 
 
   useEffect(() => {
     setBookingPackageId(actionDefaults.packageId || '')
+    setBookingCustomerId(actionDefaults.customerId || '')
+    setBookingCustomerSearch('')
+    setBookingType(actionDefaults.packageId ? 'package' : 'custom')
+    setAttachedProductIds([])
+    setBookingGroupName('')
     setBookingPackageName(actionDefaults.packageName || '')
     setBookingAgreedPrice(actionDefaults.agreedPrice || '')
     setPaymentBookingId(actionDefaults.bookingId || '')
@@ -88,6 +100,22 @@ export function QuickActionModal({ inline = false }: { inline?: boolean } = {}) 
   }[action]) : undefined
   const isEditing = Boolean(current)
   useEffect(() => { if (action !== 'lead') return; setLeadService(String((current as unknown as Record<string, unknown> | undefined)?.service || actionDefaults.service || 'General Travel')); setLeadProducts((current as unknown as { products?: string[] } | undefined)?.products || []); setLeadStatus(String((current as unknown as Record<string, unknown> | undefined)?.status || 'New')); setLeadDocumentStatus(String((current as unknown as Record<string, unknown> | undefined)?.documentStatus || '')) }, [action, editing?.id])
+
+  useEffect(() => {
+    if (action !== 'booking' || !supabase) return
+    let active = true
+    const load = async () => {
+      const { data: context, error: contextError } = await supabase!.rpc('get_my_agency_context')
+      if (contextError) throw contextError
+      const agency = Array.isArray(context) ? context[0] : context
+      if (!agency?.agency_id) return
+      const { data, error: productError } = await supabase!.from('agency_products').select('id,name,category,price_minor,status').eq('agency_id', agency.agency_id).eq('status','Active').order('name')
+      if (productError) throw productError
+      if (active) setCatalogProducts((data || []) as Array<{id:string;name:string;category:string;price_minor:number;status:string}>)
+    }
+    void load().catch(() => { if (active) setCatalogProducts([]) })
+    return () => { active = false }
+  }, [action])
 
   useEffect(() => {
     if (action === 'package') {
@@ -161,6 +189,8 @@ export function QuickActionModal({ inline = false }: { inline?: boolean } = {}) 
     if (action === 'lead' && (!Number.isInteger(Number(values.groupSize || 1)) || Number(values.groupSize || 1) < 1)) return setError('Number of travellers must be a whole number of at least one.')
     if (action === 'lead') { const rawPhone = values.phone.replace(/[\s()-]/g, ''); values.phone = rawPhone.startsWith('+') ? rawPhone : rawPhone.startsWith('0') ? `+234${rawPhone.slice(1)}` : `+234${rawPhone}`; }
     if (action === 'booking' && !isEditing && !customers.some((customer) => customer.id === values.customerId)) return setError('Select a valid customer for this booking.')
+    if (action === 'booking' && values.travellersJson) { try { const rows=JSON.parse(values.travellersJson); if (!Array.isArray(rows)||rows.length!==Number(values.partySize)||rows.some(row=>!row.name?.trim())) return setError('Enter the full name of every traveller and make sure the list matches the party size.') } catch { return setError('Check the traveller details and try again.') } }
+    if (action === 'booking' && values.returnDate && values.returnDate <= values.departureDate) return setError('Return date must be after departure.')
     if (action === 'payment' && (!Number.isFinite(Number(values.amount)) || Number(values.amount) <= 0)) return setError('Amount must be a valid number greater than zero.')
     if (action === 'payment' && !['Pending', 'Confirmed'].includes(values.status)) return setError('Select whether this payment is pending or confirmed.')
     if (action === 'payment' && (!values.date || !Number.isFinite(Date.parse(values.date)))) return setError('Enter a valid date the payment was received.')
@@ -307,36 +337,41 @@ export function QuickActionModal({ inline = false }: { inline?: boolean } = {}) 
         <Field label="Customer type"><Select name="historical" defaultValue={value('historical', 'false')}><option value="false">Current customer</option><option value="true">Historical customer</option></Select></Field>
       </>}
       {action === 'booking' && <>
-        <Field label="Airline"><Input name="airline" defaultValue={value('airline')} placeholder="Airline name" /></Field>
-        <Field label="Flight number"><Input name="flightNumber" defaultValue={value('flightNumber')} /></Field>
-        <Field label="PNR / airline booking reference"><Input name="pnr" defaultValue={value('pnr')} /></Field>
-        <Field label="Departure airport"><Input name="departureAirport" defaultValue={value('departureAirport')} /></Field>
-        <Field label="Arrival airport"><Input name="arrivalAirport" defaultValue={value('arrivalAirport')} /></Field>
-        <Field label="Departure time"><Input name="departureTime" type="datetime-local" defaultValue={value('departureTime')} /></Field>
-        <Field label="Arrival time"><Input name="arrivalTime" type="datetime-local" defaultValue={value('arrivalTime')} /></Field>
-        <Field label="Terminal"><Input name="terminal" defaultValue={value('terminal')} /></Field>
-        <Field label="Ticket number"><Input name="ticketNumber" defaultValue={value('ticketNumber')} /></Field>
-        <Field label="Accommodation"><Input name="accommodation" defaultValue={value('accommodation')} /></Field>
-        <Field label="Additional services"><Input name="additionalServices" defaultValue={value('additionalServices')} /></Field>
-        <Field label="Travel instructions"><Input name="instructions" defaultValue={value('instructions')} /></Field>
-      </>}
-      {action === 'booking' && <>
-        {!isEditing && <Field label="Customer"><Select name="customerId" required defaultValue=""><option value="">Select customer</option>{customers.map((customer) => <option key={customer.id} value={customer.id}>{customer.name} · {customer.reference}</option>)}</Select></Field>}
-        {isEditing && <Field label="Customer"><Input value={current && 'customerId' in current ? customers.find((customer) => customer.id === current.customerId)?.name || 'Customer unavailable' : 'Customer unavailable'} readOnly /><small>The booking owner is fixed after creation so payment and customer history remain consistent.</small></Field>}
-        {isEditing && <input type="hidden" name="packageId" value={(current as Booking | undefined)?.packageId || ''} />}
-        {!isEditing && <Field label="Package (optional)"><Select name="packageId" value={bookingPackageId} onChange={(event) => { const nextId = event.target.value; const nextPackage = packages.find((item) => item.id === nextId); setBookingPackageId(nextId); setBookingPackageName(nextPackage?.name || ''); setBookingAgreedPrice(nextPackage ? String(nextPackage.price * bookingPartySize) : ''); setBookingPriceManuallyEdited(false); setSelectedDepartureId(''); setSelectedOptionIds(nextPackage?.options?.filter(option=>option.required).map(option=>option.id) || []); setBookingDepartureDate(nextPackage?.departureDate || ''); setBookingReturnDate(nextPackage?.returnDate || '') }}><option value="">Custom arrangement</option>{packages.filter((item) => item.status === 'Active' && (item.availability == null || item.availability > 0)).map((item) => <option key={item.id} value={item.id}>{item.name} · {money(item.price)} · {item.availability == null ? 'No capacity limit' : `${item.availability} places`}</option>)}</Select></Field>}
-        <Field label="Package / arrangement name"><Input name="packageName" value={bookingPackageName || value('packageName')} onChange={(event) => setBookingPackageName(event.target.value)} required /></Field>
-        <Field label="Agreed booking total (NGN)" hint="Total for everyone on this booking. Package and add-on prices are calculated per traveller. You can override the calculated total."><Input name="agreedPrice" type="number" min="1" value={bookingAgreedPrice || value('agreedPrice')} onChange={(event) => { setBookingAgreedPrice(event.target.value); setBookingPriceManuallyEdited(true) }} required /></Field>
-        {!isEditing && selectedPackage && <p className="info-note">Package details have been filled from the catalogue. The agreed price remains editable if you negotiate a different amount.</p>}
-        <Field label="Number of travellers"><Input name="partySize" type="number" min="1" step="1" value={bookingPartySize} onChange={(event) => { const count = Math.max(1, Math.min(100, Number(event.target.value) || 1)); setBookingPartySize(count); setBookingPriceManuallyEdited(false); setBookingTravellerRows(rows => Array.from({ length:count }, (_, index) => rows[index] || { name:'', nationality:'Nigerian', group:'' })) }} required /></Field>
-        <Field label="Departure date"><Input name="departureDate" type="date" value={bookingDepartureDate || value('departureDate')} onChange={event=>setBookingDepartureDate(event.target.value)} required /></Field>
-        <Field label="Return date"><Input name="returnDate" type="date" value={bookingReturnDate || value('returnDate')} onChange={event=>setBookingReturnDate(event.target.value)} required /></Field>
-        {selectedPackage?.departures?.length ? <Field label="Package departure"><Select name="departureId" value={selectedDepartureId} onChange={(event) => { const nextId=event.target.value; const departure=selectedPackage.departures?.find(item=>item.id===nextId); setSelectedDepartureId(nextId); if(departure){setBookingDepartureDate(departure.departureDate);setBookingReturnDate(departure.returnDate)}else{setBookingDepartureDate(selectedPackage.departureDate || '');setBookingReturnDate(selectedPackage.returnDate || '')} }}><option value="">Use custom dates</option>{selectedPackage.departures.filter(departure=>departure.status !== 'Closed').map(departure=><option key={departure.id} value={departure.id}>{departure.name} · {departure.departureDate} · {departure.departureLocation || 'Location TBC'}</option>)}</Select></Field> : null}
-        {selectedPackage?.options?.length ? <Field label="Package add-ons" hint="Select the services included in this booking. Prices apply per traveller."><div className="booking-option-list">{selectedPackage.options.map(option=><label className="booking-option-row" key={option.id}><input type="checkbox" checked={Boolean(option.required) || selectedOptionIds.includes(option.id)} onChange={(event) => setSelectedOptionIds(ids => option.required ? (ids.includes(option.id) ? ids : [...ids, option.id]) : event.target.checked ? [...ids, option.id] : ids.filter(id => id !== option.id))}/><span><strong>{option.name}</strong><small>{option.description || 'Optional service'}</small></span><b>{money(option.price)} / traveller</b></label>)}</div><input type="hidden" name="selectedOptionIds" value={selectedOptionIds.join(',')} /></Field> : <input type="hidden" name="selectedOptionIds" value={selectedOptionIds.join(',')} />}
-        <Field label="Travellers on this booking" hint="One booking can contain the full family or group. Add each traveller here, then manage their documents and travel status separately."><div className="booking-traveller-editor">{bookingTravellerRows.map((traveller,index)=><div className="booking-traveller-row" key={traveller.id || index}><strong>Traveller {index+1}</strong><Input aria-label={`Traveller ${index+1} full name`} placeholder="Full name" value={traveller.name} onChange={event=>setBookingTravellerRows(rows=>rows.map((row,i)=>i===index?{...row,name:event.target.value}:row))}/><Input aria-label={`Traveller ${index+1} nationality`} placeholder="Nationality" value={traveller.nationality} onChange={event=>setBookingTravellerRows(rows=>rows.map((row,i)=>i===index?{...row,nationality:event.target.value}:row))}/><Input aria-label={`Traveller ${index+1} group`} placeholder="Group (optional)" value={traveller.group} onChange={event=>setBookingTravellerRows(rows=>rows.map((row,i)=>i===index?{...row,group:event.target.value}:row))}/></div>)}</div><input type="hidden" name="travellersJson" value={JSON.stringify(bookingTravellerRows)} /></Field>
-        <Field label="Status"><Select name="status" defaultValue={value('status', 'Draft')}><option>Draft</option><option>Enquiry</option><option>Pending Confirmation</option><option>Confirmed</option><option>In Preparation</option><option>Ready for Travel</option><option>Travelling</option><option>Completed</option><option>Cancelled</option></Select></Field>
-      </>}
-      {action === 'payment' && <>
+        <div className="booking-form-sections">
+          <section className="booking-form-section">
+            <div className="booking-section-heading"><UserRoundCheck size={17}/><div><h3>1. Customer &amp; Booking Type</h3><p>Every booking belongs to an existing customer profile.</p></div></div>
+            {!isEditing ? <div className="booking-customer-picker"><Field label="Select existing customer"><div className="booking-customer-input"><Search size={16}/><Input value={bookingCustomerSearch} onChange={event=>{const next=event.target.value;setBookingCustomerSearch(next);const found=customers.find(customer=>`${customer.name} · ${customer.reference}`===next);setBookingCustomerId(found?.id || '')}} list="booking-customer-options" placeholder="Search by customer name or reference…" required/><datalist id="booking-customer-options">{customers.filter(customer=>[customer.name,customer.reference,customer.phone,customer.email||''].join(' ').toLowerCase().includes(bookingCustomerSearch.toLowerCase())).map(customer=><option key={customer.id} value={`${customer.name} · ${customer.reference}`}/>)}</datalist></div></Field><button type="button" className="booking-add-customer" onClick={()=>{setAction('customer');setCustomerMode('create');setError('')}}><PlusCircle size={14}/> Add Customer</button><input type="hidden" name="customerId" value={bookingCustomerId}/></div> : <Field label="Customer"><Input value={current && 'customerId' in current ? customers.find(customer=>customer.id===current.customerId)?.name || 'Customer unavailable' : 'Customer unavailable'} readOnly/><small>Booking ownership cannot be changed after creation.</small><input type="hidden" name="customerId" value={(current as Booking | undefined)?.customerId || ''}/></Field>}
+            <div className="booking-status-row"><Field label="Booking status"><Select name="status" defaultValue={value('status','Confirmed')}><option>Draft</option><option>Enquiry</option><option>Pending Confirmation</option><option>Confirmed</option><option>In Preparation</option><option>Ready for Travel</option><option>Travelling</option><option>Completed</option><option>Cancelled</option></Select></Field></div>
+            <div className="booking-type-switch"><button type="button" className={bookingType==='package'?'active':''} onClick={()=>{setBookingType('package');setBookingPackageId('')}}><Package size={15}/> Existing Package</button><button type="button" className={bookingType==='custom'?'active':''} onClick={()=>{setBookingType('custom');setBookingPackageId('');setBookingPackageName('');setBookingPriceManuallyEdited(false)}}><BriefcaseBusiness size={15}/> Custom Booking</button></div>
+            {bookingType==='package' ? <Field label="Select package"><Select value={bookingPackageId} onChange={event=>{const nextId=event.target.value;const item=packages.find(pkg=>pkg.id===nextId);setBookingPackageId(nextId);setBookingPackageName(item?.name||'');setBookingPriceManuallyEdited(false);setSelectedDepartureId('');setSelectedOptionIds(item?.options?.filter(option=>option.required).map(option=>option.id)||[]);setBookingDepartureDate(item?.departureDate||'');setBookingReturnDate(item?.returnDate||'')}} required><option value="">Choose an active package</option>{packages.filter(item=>item.status==='Active'&&(item.availability==null||item.availability>0)).map(item=><option key={item.id} value={item.id}>{item.name} · {money(item.price)}</option>)}</Select></Field> : <Field label="Package / arrangement name"><Input name="packageName" value={bookingPackageName} onChange={event=>setBookingPackageName(event.target.value)} placeholder="e.g. Family Umrah arrangement" required/></Field>}
+            {bookingType==='package' && <input type="hidden" name="packageName" value={bookingPackageName || selectedPackage?.name || ''}/>}
+            <Field label="Group (optional)"><Input name="groupName" value={bookingGroupName} onChange={event=>setBookingGroupName(event.target.value)} placeholder="e.g. Ibrahim Family / Corporate Trip"/></Field>
+            <div className="booking-fields-two"><Field label="Number of travellers"><Input name="partySize" type="number" min="1" max="100" step="1" value={bookingPartySize} onChange={event=>{const count=Math.max(1,Math.min(100,Number(event.target.value)||1));setBookingPartySize(count);setBookingPriceManuallyEdited(false);setBookingTravellerRows(rows=>Array.from({length:count},(_,index)=>rows[index]||{name:'',nationality:'Nigerian',group:''}))}} required/></Field><Field label="Departure date"><Input name="departureDate" type="date" value={bookingDepartureDate||value('departureDate')} onChange={event=>setBookingDepartureDate(event.target.value)} required/></Field><Field label="Return date"><Input name="returnDate" type="date" value={bookingReturnDate||value('returnDate')} onChange={event=>setBookingReturnDate(event.target.value)}/></Field></div>
+            {bookingType==='package' && selectedPackage?.departures?.length ? <Field label="Scheduled departure"><Select name="departureId" value={selectedDepartureId} onChange={event=>{const next=event.target.value;const row=selectedPackage.departures?.find(item=>item.id===next);setSelectedDepartureId(next);setBookingDepartureDate(row?.departureDate||selectedPackage.departureDate||'');setBookingReturnDate(row?.returnDate||selectedPackage.returnDate||'')}}><option value="">Choose departure or use dates above</option>{selectedPackage.departures.filter(item=>item.status!=='Closed').map(item=><option key={item.id} value={item.id}>{item.name} · {item.departureDate} to {item.returnDate}</option>)}</Select></Field> : <input type="hidden" name="departureId" value=""/>}
+          </section>
+          <section className="booking-form-section">
+            <div className="booking-section-heading"><Tag size={17}/><div><h3>2. Attached Products &amp; Pricing</h3><p>Add catalogue products and package services to this booking.</p></div></div>
+            {bookingType==='package' && selectedPackage?.options?.length ? <div className="booking-attach-list"><strong>Package services</strong>{selectedPackage.options.map(option=><label className="booking-attach-item" key={option.id}><input type="checkbox" checked={Boolean(option.required)||selectedOptionIds.includes(option.id)} disabled={Boolean(option.required)} onChange={event=>setSelectedOptionIds(ids=>event.target.checked?[...ids,option.id]:ids.filter(id=>id!==option.id))}/><span>{option.name}<small>{option.description||'Package service'}</small></span><b>{money(option.price)} / traveller</b></label>)}</div>:null}
+            <div className="booking-attach-list"><div className="booking-attach-title"><strong>Attached products</strong><span>{attachedProductIds.length} selected</span></div>{catalogProducts.length ? catalogProducts.map(product=><label className="booking-attach-item" key={product.id}><input type="checkbox" checked={attachedProductIds.includes(product.id)} onChange={event=>setAttachedProductIds(ids=>event.target.checked?[...ids,product.id]:ids.filter(id=>id!==product.id))}/><span>{product.name}<small>{product.category}</small></span><b>{money(product.price_minor/100)}</b></label>):<p className="booking-empty-products">No active products in the agency catalogue.</p>}<input type="hidden" name="attachedProductsJson" value={JSON.stringify(catalogProducts.filter(product=>attachedProductIds.includes(product.id)).map(product=>({id:product.id,name:product.name,category:product.category,price:product.price_minor/100})))}/></div>
+            <Field label="Agreed booking total (NGN)" hint="Total for everyone on this booking. Package and package add-on prices are calculated per traveller. You can override the calculated total."><Input name="agreedPrice" type="number" min="1" value={bookingAgreedPrice||value('agreedPrice')} onChange={event=>{setBookingAgreedPrice(event.target.value);setBookingPriceManuallyEdited(true)}} required/></Field>
+            <div className="booking-price-note">{selectedPackage ? `Package base: ${money(selectedPackage.price)} per traveller` : 'Custom arrangement pricing'} · Product prices are included in the agreed booking total.</div>
+          </section>
+          <section className="booking-form-section">
+            <div className="booking-section-heading"><Plane size={17}/><div><h3>3. Travel &amp; Flight Details</h3><p>Record itinerary details when confirmed. These fields can be completed later.</p></div></div>
+            <div className="booking-fields-two"><Field label="Airline name"><Input name="airline" defaultValue={value('airline')} placeholder="e.g. Emirates"/></Field><Field label="Flight number"><Input name="flightNumber" defaultValue={value('flightNumber')} placeholder="e.g. EK 786"/></Field><Field label="PNR / booking ref"><Input name="pnr" defaultValue={value('pnr')}/></Field><Field label="Ticket number"><Input name="ticketNumber" defaultValue={value('ticketNumber')}/></Field><Field label="Departure airport"><Input name="departureAirport" defaultValue={value('departureAirport')} placeholder="e.g. ABV"/></Field><Field label="Arrival airport"><Input name="arrivalAirport" defaultValue={value('arrivalAirport')} placeholder="e.g. DXB"/></Field><Field label="Departure time"><Input name="departureTime" type="datetime-local" defaultValue={value('departureTime')}/></Field><Field label="Arrival time"><Input name="arrivalTime" type="datetime-local" defaultValue={value('arrivalTime')}/></Field><Field label="Terminal"><Input name="terminal" defaultValue={value('terminal')}/></Field></div>
+          </section>
+          <section className="booking-form-section">
+            <div className="booking-section-heading"><Building2 size={17}/><div><h3>4. Accommodation &amp; Services</h3><p>Capture hotels, transfers and special arrangements.</p></div></div>
+            <Field label="Accommodation"><Input name="accommodation" defaultValue={value('accommodation')} placeholder="Hotel, room type and stay duration"/></Field>
+            <Field label="Additional services"><Input name="additionalServices" defaultValue={value('additionalServices')} placeholder="Airport transfer, tours, insurance…"/></Field>
+            <Field label="Travel instructions"><textarea className="input" name="instructions" rows={3} defaultValue={value('instructions')} placeholder="Special requests, dietary needs, accessibility or check-in instructions…"/></Field>
+          </section>
+          <section className="booking-form-section booking-form-section-last">
+            <div className="booking-section-heading"><Users size={17}/><div><h3>5. Travellers on This Booking</h3><p>One booking can contain the whole family or group. Manage documents and travel status separately for each traveller.</p></div></div>
+            <div className="booking-traveller-editor">{bookingTravellerRows.map((traveller,index)=><div className="booking-traveller-card" key={traveller.id||index}><div className="booking-traveller-card-head"><strong>Traveller {index+1}</strong>{bookingTravellerRows.length>1&&<button type="button" aria-label={`Remove traveller ${index+1}`} onClick={()=>{setBookingTravellerRows(rows=>rows.filter((_,i)=>i!==index));setBookingPartySize(size=>Math.max(1,size-1))}}><X size={14}/></button>}</div><div className="booking-fields-two"><Field label="Full name"><Input value={traveller.name} onChange={event=>setBookingTravellerRows(rows=>rows.map((row,i)=>i===index?{...row,name:event.target.value}:row))} placeholder="Traveller's full legal name" required/></Field><Field label="Nationality"><Input value={traveller.nationality} onChange={event=>setBookingTravellerRows(rows=>rows.map((row,i)=>i===index?{...row,nationality:event.target.value}:row))} placeholder="Nigerian"/></Field></div></div>)}</div><input type="hidden" name="travellersJson" value={JSON.stringify(bookingTravellerRows.map(row=>({...row,group:bookingGroupName||row.group})))}/><Button type="button" variant="secondary" onClick={()=>{setBookingTravellerRows(rows=>[...rows,{name:'',nationality:'Nigerian',group:bookingGroupName}]);setBookingPartySize(size=>size+1)}}><PlusCircle size={15}/> Add Traveller</Button>
+          </section>
+        </div>
+      </>}{action === 'payment' && <>
         {!isEditing && <>
           <Field label="Related booking (optional)" hint="Choose a booking to automatically fill its owner, package and agreed price."><Select name="bookingId" value={paymentBookingId} onChange={(event) => setPaymentBookingId(event.target.value)}><option value="">Not linked to a booking</option>{bookings.filter((booking) => booking.status !== 'Cancelled').map((booking) => <option key={booking.id} value={booking.id}>{customers.find((customer) => customer.id === booking.customerId)?.name} · {booking.reference} · {booking.packageName}</option>)}</Select></Field>
           {selectedBooking ? <>

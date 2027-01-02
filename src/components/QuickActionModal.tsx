@@ -43,6 +43,7 @@ export function QuickActionModal({ inline = false }: { inline?: boolean } = {}) 
   const [returnToBooking, setReturnToBooking] = useState(false)
   const [catalogProducts, setCatalogProducts] = useState<Array<{id:string;name:string;category:string;price_minor:number;status:string}>>([])
   const [attachedProductIds, setAttachedProductIds] = useState<string[]>([])
+  const [attachedProductQuantities, setAttachedProductQuantities] = useState<Record<string,number>>({})
   const [bookingPackageName, setBookingPackageName] = useState(actionDefaults.packageName || '')
   const [bookingAgreedPrice, setBookingAgreedPrice] = useState(actionDefaults.agreedPrice || '')
   const [bookingCustomSubtotal, setBookingCustomSubtotal] = useState('')
@@ -156,6 +157,7 @@ export function QuickActionModal({ inline = false }: { inline?: boolean } = {}) 
       setBookingPaymentDeadline(booking?.paymentDeadline || '')
       setBookingDestination(booking?.destination || packageForBooking?.destination || '')
       setAttachedProductIds(booking?.attachedProducts?.map(product => product.id) || [])
+      setAttachedProductQuantities(Object.fromEntries((booking?.attachedProducts || []).map(product => [product.id, product.quantity || 1])))
       setBookingCustomSubtotal(String(Math.max(0, (booking?.agreedPrice ?? 0) + (booking?.discountAmount ?? 0) - (booking?.attachedProducts || []).reduce((sum, product) => sum + product.price, 0))))
       setRecordDepositNow(false)
       setBookingDepositAmount('')
@@ -430,6 +432,8 @@ export function QuickActionModal({ inline = false }: { inline?: boolean } = {}) 
         catalogProducts={catalogProducts}
         attachedProductIds={attachedProductIds}
         setAttachedProductIds={setAttachedProductIds}
+        attachedProductQuantities={attachedProductQuantities}
+        setAttachedProductQuantities={setAttachedProductQuantities}
         bookingType={bookingType}
         setBookingType={setBookingType}
         bookingPackageId={bookingPackageId}

@@ -7,7 +7,7 @@ import { money, todayDate } from '@/lib/business'
 type TravellerRow = { name: string; group: string }
 
 export function LeadConversionModal() {
-  const { conversionLeadId, leads, customers, packages, completeLeadConversion, cancelLeadConversion } = useAppStore()
+  const { conversionLeadId, leads, packages, completeLeadConversion, cancelLeadConversion } = useAppStore()
   const lead = leads.find(item => item.id === conversionLeadId)
   const availablePackages = packages.filter(item => item.status === 'Active' && (item.availability == null || item.availability > 0))
   const [packageId, setPackageId] = useState('')

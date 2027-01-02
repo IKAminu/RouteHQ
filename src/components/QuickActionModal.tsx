@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react'
-import { Building2, BriefcaseBusiness, CalendarDays, Check, CheckCircle2, Plane, PlusCircle, Search, UserRound, UserRoundCheck, UserRoundPlus } from 'lucide-react'
+import { Building2, BriefcaseBusiness, CalendarDays, Check, CheckCircle2, Plane, PlusCircle, UserRound, UserRoundCheck, UserRoundPlus } from 'lucide-react'
 import { useAppStore } from '@/hooks/useAppStore'
 import { Button, Field, Input, Modal, Select } from '@/components/ui'
 import { money, todayDate } from '@/lib/business'
@@ -25,7 +25,6 @@ export function QuickActionModal({ inline = false }: { inline?: boolean } = {}) 
   const [leadSearch, setLeadSearch] = useState('')
   const selectedLead = leads.find((lead) => lead.id === selectedLeadId)
   const convertibleLeads = leads.filter((lead) => !['Converted', 'Lost'].includes(lead.status) && !customers.some((customer) => customer.leadId === lead.id))
-  const matchingLeads = convertibleLeads.filter((lead) => `${lead.name} ${lead.phone} ${lead.email || ''} ${lead.service} ${lead.city || ''} ${lead.state || ''} ${lead.departureLocation || ''}`.toLowerCase().includes(leadSearch.toLowerCase()) || lead.id === selectedLeadId)
   const [leadService, setLeadService] = useState('General Travel')
   const [leadProducts, setLeadProducts] = useState<string[]>([])
   const [leadStatus, setLeadStatus] = useState('New')

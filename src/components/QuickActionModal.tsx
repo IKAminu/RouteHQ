@@ -213,7 +213,7 @@ export function QuickActionModal({ inline = false }: { inline?: boolean } = {}) 
       const travellerTotal = bookingTravellerRows.reduce((sum,row)=>sum+(row.agreedPrice.trim() !== '' && Number.isFinite(Number(row.agreedPrice)) ? Number(row.agreedPrice) : base + (selectedPackage.options || []).filter(option=>row.selectedOptionIds.includes(option.id)).reduce((optionSum,option)=>optionSum+option.price,0)),0)
       setBookingAgreedPrice(String(Math.max(0, travellerTotal + productsTotal - discount)))
     } else if (bookingCustomSubtotal.trim() !== '') {
-      setBookingAgreedPrice(String(Math.max(0, Number(bookingCustomSubtotal) - discount)))
+      setBookingAgreedPrice(String(Math.max(0, Number(bookingCustomSubtotal) + productsTotal - discount)))
     }
   }, [action, selectedPackage, selectedDepartureId, selectedOptionIds, bookingPartySize, bookingPriceManuallyEdited, attachedProductIds, catalogProducts, bookingTravellerRows, bookingDiscountAmount, bookingCustomSubtotal])
 

@@ -217,9 +217,9 @@ export function QuickActionModal({ inline = false }: { inline?: boolean } = {}) 
   }
 
   const form = <form className="form-grid" onSubmit={submit}>
-      {(action === 'lead' || action === 'customer') && <Field label="Full name"><Input name="name" defaultValue={value('name')} autoFocus required /></Field>}
-      {(action === 'lead' || action === 'customer') && <Field label="Phone number"><Input name="phone" type="tel" defaultValue={value('phone')} required /></Field>}
-      {(action === 'lead' || action === 'customer') && <Field label="Email (optional)"><Input name="email" type="email" defaultValue={value('email')} /></Field>}
+      {action === 'customer' && <Field label="Full name"><Input name="name" defaultValue={value('name')} autoFocus required /></Field>}
+      {action === 'customer' && <Field label="Phone number"><Input name="phone" type="tel" defaultValue={value('phone')} required /></Field>}
+      {action === 'customer' && <Field label="Email (optional)"><Input name="email" type="email" defaultValue={value('email')} /></Field>}
       {action === 'lead' && <div className="lead-form-sections">
         <section className="lead-form-section"><div className="lead-section-heading"><UserRound size={17}/><h3>Lead Identity &amp; Contact</h3></div>
           <div className="lead-grid lead-grid-two">
@@ -256,7 +256,7 @@ export function QuickActionModal({ inline = false }: { inline?: boolean } = {}) 
           <div className="lead-grid lead-grid-four">
             <Field label="Follow-up Date"><div className="lead-date-control"><Input name="followUp" type="date" defaultValue={value('followUp')}/><CalendarDays size={15}/></div></Field>
             <Field label="Referral Code"><Input name="referralCode" defaultValue={value('referralCode')} placeholder="Optional code"/></Field>
-            <div className="lead-field"><label className="lead-field-label" htmlFor="lead-status">Lead Status</label><div className="lead-status-control"><span className="lead-status-pill">{leadStatus === 'Follow-up Required' ? 'Follow-up Needed' : leadStatus === 'New' ? 'New Lead' : leadStatus}</span><Select id="lead-status" name="status" value={leadStatus} onChange={event=>setLeadStatus(event.target.value)}><option value="New">New Lead</option><option value="Contacted">Contacted</option><option value="Follow-up Required">Follow-up Needed</option><option value="Interested">Interested</option><option value="Nurture">Nurture</option><option value="Not Interested">Not Interested</option><option value="Lost">Lost</option></Select></div></div>
+            <div className="lead-field"><label className="lead-field-label" htmlFor="lead-status">Lead Status</label><div className="lead-status-control"><span className={`lead-status-pill lead-status-${leadStatus.toLowerCase().replace(/[^a-z]+/g, '-')}`}>{leadStatus === 'Follow-up Required' ? 'Follow-up Needed' : leadStatus === 'New' ? 'New Lead' : leadStatus}</span><Select id="lead-status" name="status" value={leadStatus} onChange={event=>setLeadStatus(event.target.value)}><option value="New">New Lead</option><option value="Contacted">Contacted</option><option value="Follow-up Required">Follow-up Needed</option><option value="Interested">Interested</option><option value="Nurture">Nurture</option><option value="Not Interested">Not Interested</option><option value="Lost">Lost</option></Select></div></div>
             <Field label="Assigned Agent"><Input name="assignedAgent" defaultValue={value('assignedAgent')} placeholder="Unassigned"/></Field>
           </div>
           <Field label="Number of Travellers"><Input name="groupSize" type="number" min="1" step="1" defaultValue={value('groupSize','1')}/></Field>

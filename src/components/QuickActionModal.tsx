@@ -259,7 +259,7 @@ export function QuickActionModal({ inline = false }: { inline?: boolean } = {}) 
         <Field label="Phone number"><div className="lead-phone-control"><span className="lead-phone-prefix" aria-label="Nigeria country code"><b>NG</b><b>+234</b></span><Input name="phone" type="tel" defaultValue={value('phone')} placeholder="803 123 4567" autoComplete="tel-national" required /></div></Field>
         <Field label="Email address (optional)"><Input name="email" type="email" defaultValue={value('email')} placeholder="name@example.com" /></Field>
         <Field label="Nationality"><Select name="nationality" defaultValue={value('nationality', 'Nigerian')}><option>Nigerian</option><option>British</option><option>American</option><option>Emirati</option><option>Saudi</option><option>Other</option></Select></Field>
-        <Field label="City"><Input name="city" list="customer-city-options" defaultValue={value('city')} placeholder="e.g. Kano" /><datalist id="customer-city-options"><option value="Kano"/><option value="Abuja"/><option value="Lagos"/><option value="Kaduna"/><option value="Port Harcourt"/></datalist></Field>
+        <Field label="City"><Input name="city" list="customer-city-options" defaultValue={value('city')} placeholder="e.g. Kano" required /><datalist id="customer-city-options"><option value="Kano"/><option value="Abuja"/><option value="Lagos"/><option value="Kaduna"/><option value="Port Harcourt"/></datalist></Field>
       </>}
       {action === 'lead' && <div className="lead-form-sections">
         <section className="lead-form-section"><div className="lead-section-heading"><UserRound size={17}/><h3>Lead Identity &amp; Contact</h3></div>

@@ -144,7 +144,7 @@ export function QuickActionModal({ inline = false }: { inline?: boolean } = {}) 
     if (action === 'booking' && (!Number.isInteger(Number(values.partySize)) || Number(values.partySize) < 1)) return setError('Enter the number of travellers as a whole number of at least one.')
     if (action === 'lead' && values.followUp && !Number.isFinite(Date.parse(values.followUp))) return setError('Enter a valid follow-up date.')
     if (action === 'lead' && (!Number.isInteger(Number(values.groupSize || 1)) || Number(values.groupSize || 1) < 1)) return setError('Number of travellers must be a whole number of at least one.')
-    if (action === 'lead') { const rawPhone = values.phone.replace(/[\\s()-]/g, ''); values.phone = rawPhone.startsWith('+') ? rawPhone : rawPhone.startsWith('0') ? `+234${rawPhone.slice(1)}` : `+234${rawPhone}`; }
+    if (action === 'lead') { const rawPhone = values.phone.replace(/[\s()-]/g, ''); values.phone = rawPhone.startsWith('+') ? rawPhone : rawPhone.startsWith('0') ? `+234${rawPhone.slice(1)}` : `+234${rawPhone}`; }
     if (action === 'booking' && !isEditing && !customers.some((customer) => customer.id === values.customerId)) return setError('Select a valid customer for this booking.')
     if (action === 'payment' && (!Number.isFinite(Number(values.amount)) || Number(values.amount) <= 0)) return setError('Amount must be a valid number greater than zero.')
     if (action === 'payment' && !['Pending', 'Confirmed'].includes(values.status)) return setError('Select whether this payment is pending or confirmed.')
@@ -223,7 +223,7 @@ export function QuickActionModal({ inline = false }: { inline?: boolean } = {}) 
         <section className="lead-form-section"><div className="lead-section-heading"><UserRound size={17}/><h3>Lead Identity &amp; Contact</h3></div>
           <div className="lead-grid lead-grid-two">
             <Field label="Full Name"><Input name="name" defaultValue={value('name')} placeholder="e.g. Aliyu Ibrahim" autoFocus required /></Field>
-            <Field label="Phone Number"><div className="lead-phone-control"><span className="lead-phone-prefix" aria-label="Nigeria country code">🇳🇬 <b>+234</b></span><Input name="phone" type="tel" defaultValue={value('phone')} placeholder="803 123 4567" autoComplete="tel-national" required /></div></Field>
+            <Field label="Phone Number"><div className="lead-phone-control"><span className="lead-phone-prefix" aria-label="Nigeria country code"><b>NG</b><b>+234</b></span><Input name="phone" type="tel" defaultValue={value('phone')} placeholder="803 123 4567" autoComplete="tel-national" required /></div></Field>
           </div>
           <div className="lead-grid lead-grid-three">
             <Field label="Email Address"><Input name="email" type="email" defaultValue={value('email')} placeholder="e.g. aliyu.ibrahim@email.com" /></Field>

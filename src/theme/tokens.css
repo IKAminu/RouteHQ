@@ -1,5 +1,22 @@
 /* RouteHQ semantic design tokens. Keep all component colours mapped to these roles. */
 @theme inline {
+
+  --lead-accent: #1D6FA5;
+  --lead-accent-hover: #155884;
+  --lead-glass: rgba(244,248,250,.9);
+  --lead-glass-footer: rgba(244,248,250,.96);
+  --lead-glass-border: rgba(255,255,255,.72);
+  --lead-glass-shadow: 0 24px 64px rgba(15,23,42,.22),0 4px 16px rgba(15,23,42,.08);
+  --lead-text: #1E293B;
+  --lead-label: #475569;
+  --lead-muted: #64748B;
+  --lead-placeholder: #94A3B8;
+  --lead-input: rgba(255,255,255,.94);
+  --lead-input-border: #CBD5E1;
+  --lead-divider: rgba(148,163,184,.28);
+  --lead-success: #166534;
+  --lead-success-fill: #DCFCE7;
+
   --color-background: var(--background);
   --color-foreground: var(--text);
   --color-card: var(--surface);
@@ -106,6 +123,18 @@
 
 :root[data-theme='dark'] {
   color-scheme: dark;
+  --lead-glass: rgba(10,14,20,.9);
+  --lead-glass-footer: rgba(10,14,20,.96);
+  --lead-glass-border: rgba(255,255,255,.14);
+  --lead-text: #F8FAFC;
+  --lead-label: #CBD5E1;
+  --lead-muted: #94A3B8;
+  --lead-placeholder: #94A3B8;
+  --lead-input: rgba(30,41,59,.88);
+  --lead-input-border: #475569;
+  --lead-divider: rgba(148,163,184,.2);
+  --lead-success: #166534;
+  --lead-success-fill: #DCFCE7;
   --background: #0B0D10;
   --surface: #14181E;
   --surface-2: #1B2027;

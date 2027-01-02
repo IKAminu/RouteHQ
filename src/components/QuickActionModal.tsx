@@ -158,7 +158,7 @@ export function QuickActionModal({ inline = false }: { inline?: boolean } = {}) 
       setBookingDestination(booking?.destination || packageForBooking?.destination || '')
       setAttachedProductIds(booking?.attachedProducts?.map(product => product.id) || [])
       setAttachedProductQuantities(Object.fromEntries((booking?.attachedProducts || []).map(product => [product.id, product.quantity || 1])))
-      setBookingCustomSubtotal(String(Math.max(0, (booking?.agreedPrice ?? 0) + (booking?.discountAmount ?? 0) - (booking?.attachedProducts || []).reduce((sum, product) => sum + product.price, 0))))
+      setBookingCustomSubtotal(String(Math.max(0, (booking?.agreedPrice ?? 0) + (booking?.discountAmount ?? 0) - (booking?.attachedProducts || []).reduce((sum, product) => sum + (product.lineTotal ?? product.price * (product.quantity || 1)), 0))))
       setRecordDepositNow(false)
       setBookingDepositAmount('')
       setBookingDepositDate(todayDate())
@@ -179,9 +179,9 @@ export function QuickActionModal({ inline = false }: { inline?: boolean } = {}) 
       setBookingTravellerRows(existingTravellers.length
         ? existingTravellers.map(item => {
             const ids = item.selectedOptionIds?.length ? item.selectedOptionIds : defaultOptionIds
-            return { id: item.id, name: item.name, nationality: item.nationality || 'Nigerian', group: item.group || '', selectedOptionIds: ids, agreedPrice: String(item.agreedPrice ?? basePrice + optionPrice(ids)) }
+            return { id: item.id, name: item.name, nationality: item.nationality || 'Nigerian', passportExpiry:item.passportExpiry || '', group: item.group || '', selectedOptionIds: ids, agreedPrice: String(item.agreedPrice ?? (packageForBooking ? basePrice + optionPrice(ids) : '')) }
           })
-        : Array.from({ length: partySize }, () => ({ name: '', nationality: 'Nigerian', group: '', selectedOptionIds: defaultOptionIds, agreedPrice: String(basePrice + optionPrice(defaultOptionIds)) })))
+        : Array.from({ length: partySize }, () => ({ name: '', nationality: 'Nigerian', passportExpiry:'', group: '', selectedOptionIds: defaultOptionIds, agreedPrice: packageForBooking ? String(basePrice + optionPrice(defaultOptionIds)) : '' })))
     }
   }, [action, editing?.id])
   useEffect(() => {
@@ -426,6 +426,7 @@ export function QuickActionModal({ inline = false }: { inline?: boolean } = {}) 
         canRecordPayment={canRecordPayment}
         current={current as Booking | undefined}
         customers={customers}
+        payments={payments}
         packages={packages}
         bookings={bookings}
         selectedPackage={selectedPackage}

@@ -5,7 +5,7 @@
 
 @theme {
   --font-sans: Inter, ui-sans-serif, system-ui, sans-serif;
-  --color-brand-50: var(--accent);
+  --color-brand-50: var(--primary);
   --color-brand-100: var(--secondary);
   --color-brand-500: var(--primary);
   --color-brand-600: var(--primary);
@@ -5352,12 +5352,12 @@
 
 
 /* Lead conversion flow */
-.modal-conversion .modal-content { width: min(760px, calc(100vw - 32px)); max-height: min(88vh, 920px); overflow-y: auto; }
+.modal-conversion { width: min(760px, calc(100vw - 32px)); max-height: min(88vh, 920px); overflow-y: auto; }
 .conversion-wizard { gap: 18px; }
-.conversion-step { display: grid; gap: 14px; padding: 18px; border: 1px solid var(--border-subtle); border-radius: 16px; background: var(--surface-1); }
-.conversion-step-heading { display: flex; align-items: flex-start; gap: 12px; padding-bottom: 12px; border-bottom: 1px solid var(--border-subtle); color: var(--text-secondary); }
+.conversion-step { display: grid; gap: 14px; padding: 18px; border: 1px solid var(--border); border-radius: 16px; background: var(--surface); }
+.conversion-step-heading { display: flex; align-items: flex-start; gap: 12px; padding-bottom: 12px; border-bottom: 1px solid var(--border-subtle); color: var(--text-muted); }
 .conversion-step-heading > svg { flex: 0 0 auto; margin-top: 2px; color: var(--accent); }
-.conversion-step-heading h3 { margin: 0; color: var(--text-primary); font-size: 15px; font-weight: 650; }
+.conversion-step-heading h3 { margin: 0; color: var(--text); font-size: 15px; font-weight: 650; }
 .conversion-step-heading p { margin: 4px 0 0; color: var(--text-secondary); font-size: 12px; line-height: 1.5; }
 .conversion-inherited-detail { margin: 0; color: var(--text-secondary); font-size: 12px; }
 .conversion-field-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
@@ -5373,5 +5373,5 @@
 @media (max-width: 640px) {
   .conversion-field-grid, .conversion-price-breakdown, .conversion-summary-detailed { grid-template-columns: 1fr; }
   .conversion-traveller-row { grid-template-columns: 1fr; }
-  .modal-conversion .modal-content { width: calc(100vw - 20px); }
+  .modal-conversion { width: calc(100vw - 20px); }
 }

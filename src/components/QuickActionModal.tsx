@@ -466,7 +466,7 @@ export function QuickActionModal({ inline = false }: { inline?: boolean } = {}) 
         value={value}
         money={money}
         onAddCustomer={()=>{setReturnToBooking(true);setAction('customer',{createNew:'true'});setError('')}}
-      />}>}{action === 'payment' && <>
+      />}{action === 'payment' && <>
         {!isEditing && <>
           <Field label="Related booking (optional)" hint="Choose a booking to automatically fill its owner, package and agreed price."><Select name="bookingId" value={paymentBookingId} onChange={(event) => setPaymentBookingId(event.target.value)}><option value="">Not linked to a booking</option>{bookings.filter((booking) => booking.status !== 'Cancelled').map((booking) => <option key={booking.id} value={booking.id}>{customers.find((customer) => customer.id === booking.customerId)?.name} · {booking.reference} · {booking.packageName}</option>)}</Select></Field>
           {selectedBooking ? <>

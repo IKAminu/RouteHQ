@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react'
-import { Building2, BriefcaseBusiness, CalendarDays, Check, CheckCircle2, Plane, PlusCircle, UserRound } from 'lucide-react'
+import { Building2, BriefcaseBusiness, CalendarDays, Check, CheckCircle2, Plane, PlusCircle, Search, UserRound, UserRoundCheck, UserRoundPlus } from 'lucide-react'
 import { useAppStore } from '@/hooks/useAppStore'
 import { Button, Field, Input, Modal, Select } from '@/components/ui'
 import { money, todayDate } from '@/lib/business'
@@ -7,7 +7,7 @@ import type { Booking, PackageDeparture, PackageOption, QuickActionType } from '
 
 const details: Record<QuickActionType, { title: string; description: string }> = {
   lead: { title: 'Create New Lead', description: 'Add a potential customer to your CRM pipeline.' },
-  customer: { title: 'Add customer', description: 'Create a direct or historical customer without requiring a lead.' },
+  customer: { title: 'Add or convert customer', description: 'Create a customer profile directly or convert an existing lead into a customer and their first booking.' },
   booking: { title: 'Create booking', description: 'The agreed amount is saved as a booking snapshot and will not change with package prices.' },
   payment: { title: 'Record payment', description: 'Only confirmed payments reduce the calculated outstanding balance.' },
   traveller: { title: 'Add traveller', description: 'Add an individual traveller to an existing booking.' },
@@ -18,8 +18,14 @@ const details: Record<QuickActionType, { title: string; description: string }> =
 }
 
 export function QuickActionModal({ inline = false }: { inline?: boolean } = {}) {
-  const { mode, action, setAction, inlineEditOpen, setInlineEditOpen, actionDefaults, addRecord, updateRecord, editing, setEditing, leads, customers, bookings, packages, payments, travellers, supplierCosts, documents, saveNotice, saveError, dismissSaveNotice } = useAppStore()
+  const { mode, action, setAction, inlineEditOpen, setInlineEditOpen, actionDefaults, addRecord, updateRecord, editing, setEditing, leads, convertLead, customers, bookings, packages, payments, travellers, supplierCosts, documents, saveNotice, saveError, dismissSaveNotice } = useAppStore()
   const [error, setError] = useState('')
+  const [customerMode, setCustomerMode] = useState<'convert' | 'create'>('convert')
+  const [selectedLeadId, setSelectedLeadId] = useState('')
+  const [leadSearch, setLeadSearch] = useState('')
+  const selectedLead = leads.find((lead) => lead.id === selectedLeadId)
+  const convertibleLeads = leads.filter((lead) => !['Converted', 'Lost'].includes(lead.status) && !customers.some((customer) => customer.leadId === lead.id))
+  const matchingLeads = convertibleLeads.filter((lead) => `${lead.name} ${lead.phone} ${lead.email || ''} ${lead.service} ${lead.city || ''} ${lead.state || ''} ${lead.departureLocation || ''}`.toLowerCase().includes(leadSearch.toLowerCase()))
   const [leadService, setLeadService] = useState('General Travel')
   const [leadProducts, setLeadProducts] = useState<string[]>([])
   const [leadStatus, setLeadStatus] = useState('New')
@@ -60,8 +66,9 @@ export function QuickActionModal({ inline = false }: { inline?: boolean } = {}) 
     setTravellerName(actionDefaults.name || null)
     setPaymentPurposeType('package')
     setBookingPriceManuallyEdited(false)
-  }, [action, actionDefaults])
-  const close = () => { setAwaitingSave(false); setInlineEditOpen(false); setAction(null); setEditing(null); setError(''); setPaymentPurposeType('package'); setBookingPackageId(''); setBookingPackageName(''); setBookingAgreedPrice(''); setPaymentBookingId(''); setTravellerBookingId(''); setTravellerCustomerId(null); setTravellerName(null) }
+    if (action === 'customer' && !editing) { setCustomerMode('convert'); setSelectedLeadId(''); setLeadSearch('') }
+  }, [action, actionDefaults, editing])
+  const close = () => { setAwaitingSave(false); setInlineEditOpen(false); setAction(null); setEditing(null); setError(''); setPaymentPurposeType('package'); setBookingPackageId(''); setBookingPackageName(''); setBookingAgreedPrice(''); setPaymentBookingId(''); setTravellerBookingId(''); setTravellerCustomerId(null); setTravellerName(null); setSelectedLeadId(''); setLeadSearch(''); setCustomerMode('convert') }
 
   useEffect(() => {
     if (!inline || !awaitingSave) return
@@ -128,6 +135,14 @@ export function QuickActionModal({ inline = false }: { inline?: boolean } = {}) 
   const submit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
     const values = Object.fromEntries(new FormData(event.currentTarget).entries()) as Record<string, string>
+    if (action === 'customer' && !isEditing && customerMode === 'convert') {
+      if (!selectedLead) return setError('Select an eligible lead to convert.')
+      if (customers.some((customer) => customer.leadId === selectedLead.id)) return setError('This lead is already linked to a customer profile.')
+      convertLead(selectedLead.id)
+      close()
+      return
+    }
+    if (action === 'customer') { const rawPhone = values.phone.replace(/[\\s()-]/g, ''); values.phone = rawPhone.startsWith('+') ? rawPhone : rawPhone.startsWith('0') ? `+234${rawPhone.slice(1)}` : `+234${rawPhone}` }
     if (!values.name && (action === 'lead' || action === 'customer' || action === 'traveller')) return setError('Please enter a full name.')
     if (action === 'traveller' && !isEditing && !values.bookingId) return setError('Select the booking this traveller belongs to.')
     if (action === 'traveller' && values.customerId && !customers.some((customer) => customer.id === values.customerId)) return setError('Select a valid customer profile.')
@@ -217,9 +232,35 @@ export function QuickActionModal({ inline = false }: { inline?: boolean } = {}) 
   }
 
   const form = <form className="form-grid" onSubmit={submit}>
-      {action === 'customer' && <Field label="Full name"><Input name="name" defaultValue={value('name')} autoFocus required /></Field>}
-      {action === 'customer' && <Field label="Phone number"><Input name="phone" type="tel" defaultValue={value('phone')} required /></Field>}
-      {action === 'customer' && <Field label="Email (optional)"><Input name="email" type="email" defaultValue={value('email')} /></Field>}
+      {action === 'customer' && !isEditing && <div className="customer-mode-switch" role="group" aria-label="Customer creation method">
+        <button type="button" className={customerMode === 'convert' ? 'active' : ''} aria-pressed={customerMode === 'convert'} onClick={() => { setCustomerMode('convert'); setError('') }}><UserRoundCheck size={16}/> Convert existing lead</button>
+        <button type="button" className={customerMode === 'create' ? 'active' : ''} aria-pressed={customerMode === 'create'} onClick={() => { setCustomerMode('create'); setError('') }}><UserRoundPlus size={16}/> Create new customer</button>
+      </div>}
+      {action === 'customer' && !isEditing && customerMode === 'convert' && <>
+        <div className="customer-form-section"><strong>Search &amp; select lead</strong><span>Choose an eligible lead. RouteHQ will then open its existing conversion workflow to create the customer and first booking together.</span></div>
+        <Field label="Search leads"><div className="customer-lead-search"><Search size={16}/><Input value={leadSearch} onChange={(event) => setLeadSearch(event.target.value)} placeholder="Search by name, phone, email or service" /></div></Field>
+        <Field label="Lead to convert"><Select value={selectedLeadId} onChange={(event) => setSelectedLeadId(event.target.value)} required><option value="">Select a lead</option>{matchingLeads.map((lead) => <option key={lead.id} value={lead.id}>{lead.name} · {lead.phone} · {lead.service}</option>)}</Select></Field>
+        {selectedLead ? <div className="customer-lead-summary">
+          <div className="customer-lead-summary-head"><strong>{selectedLead.name}</strong><span>{selectedLead.reference}</span></div>
+          <div className="customer-lead-summary-grid">
+            <div><span>Phone</span><strong>{selectedLead.phone || 'Not provided'}</strong></div>
+            <div><span>Email</span><strong>{selectedLead.email || 'Not provided'}</strong></div>
+            <div><span>Service needed</span><strong>{[selectedLead.service, ...(selectedLead.products || [])].filter(Boolean).join(' · ') || 'Not recorded'}</strong></div>
+            <div><span>Lead source</span><strong>{selectedLead.source || 'Not recorded'}</strong></div>
+            <div><span>Location</span><strong>{[selectedLead.city, selectedLead.state].filter(Boolean).join(', ') || 'Not recorded'}</strong></div>
+            <div><span>Preferred departure</span><strong>{selectedLead.preferredDepartureDate || selectedLead.travelPeriod || 'Not specified'}</strong></div>
+            <div><span>Assigned agent</span><strong>{selectedLead.assignedAgent || 'Not assigned'}</strong></div>
+          </div>
+        </div> : <p className="customer-form-hint">{convertibleLeads.length ? 'Select a lead to review its details before continuing.' : 'There are no eligible leads to convert.'}</p>}
+      </>}
+      {action === 'customer' && (isEditing || customerMode === 'create') && <>
+        <div className="customer-form-section"><strong>Customer information</strong><span>Create a customer profile directly, without requiring an enquiry record.</span></div>
+        <Field label="Full name"><Input name="name" defaultValue={value('name')} autoFocus required placeholder="Customer’s full name" /></Field>
+        <Field label="Phone number"><div className="lead-phone-control"><span className="lead-phone-prefix" aria-label="Nigeria country code"><b>NG</b><b>+234</b></span><Input name="phone" type="tel" defaultValue={value('phone')} placeholder="803 123 4567" autoComplete="tel-national" required /></div></Field>
+        <Field label="Email address (optional)"><Input name="email" type="email" defaultValue={value('email')} placeholder="name@example.com" /></Field>
+        <Field label="Nationality"><Select name="nationality" defaultValue={value('nationality', 'Nigerian')}><option>Nigerian</option><option>British</option><option>American</option><option>Emirati</option><option>Saudi</option><option>Other</option></Select></Field>
+        <Field label="City"><Input name="city" list="customer-city-options" defaultValue={value('city')} placeholder="e.g. Kano" /><datalist id="customer-city-options"><option value="Kano"/><option value="Abuja"/><option value="Lagos"/><option value="Kaduna"/><option value="Port Harcourt"/></datalist></Field>
+      </>}
       {action === 'lead' && <div className="lead-form-sections">
         <section className="lead-form-section"><div className="lead-section-heading"><UserRound size={17}/><h3>Lead Identity &amp; Contact</h3></div>
           <div className="lead-grid lead-grid-two">

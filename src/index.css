@@ -5332,7 +5332,7 @@
 
 
 /* Customer creation and lead conversion */
-.customer-mode-switch{grid-column:1/-1;display:grid;grid-template-columns:1fr 1fr;gap:.25rem;padding:.25rem;border:1px solid var(--border);border-radius:var(--radius-lg, .85rem);background:var(--muted)}
+.customer-mode-switch{grid-column:1/-1;display:grid;grid-template-columns:1fr 1fr;gap:.25rem;padding:.25rem;border:1px solid var(--border);border-radius:var(--radius-lg, .85rem);background:var(--surface-2)}
 .customer-mode-switch button{display:flex;align-items:center;justify-content:center;gap:.5rem;min-height:2.55rem;padding:.55rem .8rem;border:0;border-radius:.55rem;background:transparent;color:var(--muted-foreground);font:inherit;font-size:.82rem;font-weight:600;cursor:pointer}
 .customer-mode-switch button.active{background:var(--primary);color:var(--primary-foreground);box-shadow:0 2px 8px rgb(0 0 0 / 10%)}
 .customer-form-section{grid-column:1/-1;display:grid;gap:.2rem;padding:.15rem 0}

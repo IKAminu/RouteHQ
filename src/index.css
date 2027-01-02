@@ -5388,21 +5388,29 @@
 .booking-customer-input>svg{position:absolute;left:11px;color:var(--text-muted);pointer-events:none}
 .booking-customer-input input{padding-left:35px}
 .booking-add-customer{display:inline-flex;align-items:center;gap:6px;min-height:38px;padding:0 9px;border:0;background:transparent;color:var(--primary);font-size:12px;font-weight:600;cursor:pointer;white-space:nowrap}
-.booking-type-switch{display:grid;grid-template-columns:1fr 1fr;gap:5px;padding:4px;border-radius:10px;background:var(--surface-muted)}
+.booking-type-switch{display:grid;grid-template-columns:1fr 1fr;gap:5px;padding:4px;border-radius:10px;background:var(--surface-2)}
 .booking-type-switch button{display:flex;align-items:center;justify-content:center;gap:7px;min-height:36px;border:0;border-radius:7px;background:transparent;color:var(--text-muted);font-size:12px;font-weight:600;cursor:pointer}
-.booking-type-switch button.active{background:var(--surface-raised);color:var(--primary);box-shadow:0 1px 4px #00000012}
+.booking-type-switch button.active{background:var(--surface);color:var(--primary);box-shadow:var(--e1)}
 .booking-fields-two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
 .booking-attach-list{display:grid;gap:8px}
 .booking-attach-title{display:flex;justify-content:space-between;align-items:center}
 .booking-attach-title span{font-size:11px;color:var(--text-muted)}
-.booking-attach-item{display:grid;grid-template-columns:16px minmax(0,1fr) auto;align-items:center;gap:10px;padding:10px 11px;border:1px solid var(--border);border-radius:10px;background:var(--surface-raised);cursor:pointer}
+.booking-attach-item{display:grid;grid-template-columns:16px minmax(0,1fr) auto;align-items:center;gap:10px;padding:10px 11px;border:1px solid var(--border);border-radius:10px;background:var(--surface);cursor:pointer}
 .booking-attach-item input{accent-color:var(--primary)}
 .booking-attach-item span{display:grid;gap:2px;font-size:12px;font-weight:550;color:var(--text)}
 .booking-attach-item small{font-size:10.5px;font-weight:400;color:var(--text-muted)}
 .booking-attach-item b{font-size:11px;font-weight:600;color:var(--text);font-variant-numeric:tabular-nums}
 .booking-empty-products{margin:0;color:var(--text-muted);font-size:11.5px}
-.booking-price-note{padding:10px 12px;border-radius:9px;background:var(--surface-muted);color:var(--text-muted);font-size:11px;line-height:1.5}
-.booking-traveller-card{display:grid;gap:10px;padding:12px;border:1px solid var(--border);border-radius:11px;background:var(--surface-raised)}
+.booking-price-note{padding:10px 12px;border-radius:9px;background:var(--surface-2);color:var(--text-muted);font-size:11px;line-height:1.5}
+.booking-traveller-card{display:grid;gap:10px;padding:12px;border:1px solid var(--border);border-radius:11px;background:var(--surface)}
 .booking-traveller-card-head{display:flex;justify-content:space-between;align-items:center;color:var(--text);font-size:12px}
-.booking-traveller-card-head button{display:grid;place-items:center;width:26px;height:26px;border:0;border-radius:7px;background:var(--surface-muted);color:var(--text-muted);cursor:pointer}
+.booking-traveller-card-head button{display:grid;place-items:center;width:26px;height:26px;border:0;border-radius:7px;background:var(--surface-2);color:var(--text-muted);cursor:pointer}
 @media(max-width:620px){.booking-fields-two{grid-template-columns:1fr}.booking-customer-picker{grid-template-columns:1fr;gap:4px}.booking-add-customer{justify-self:start;padding-left:0}.booking-type-switch button{font-size:11px}}
+
+.booking-service-editor{display:grid;gap:9px}
+.booking-service-chips{display:flex;flex-wrap:wrap;gap:7px}
+.booking-service-chips>span{display:inline-flex;align-items:center;gap:6px;padding:5px 9px;border-radius:999px;background:var(--primary-soft);color:var(--text);font-size:11px}
+.booking-service-chips button{display:grid;place-items:center;width:16px;height:16px;padding:0;border:0;border-radius:50%;background:transparent;color:var(--text-muted);cursor:pointer}
+.booking-service-add{display:flex;align-items:center;gap:8px}
+.booking-service-add> :first-child{flex:1;min-width:0}
+@media(max-width:620px){.booking-service-add{align-items:stretch;flex-direction:column}}

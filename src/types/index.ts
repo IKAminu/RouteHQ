@@ -71,6 +71,8 @@ export interface BookingPricingSnapshot {
   agreedTotal: number
   partySize: number
   manualOverride: boolean
+  productsTotal?: number
+  discountAmount?: number
   currency: 'NGN'
   capturedAt: string
 }
@@ -107,6 +109,10 @@ export interface Booking {
   departureId?: string
   selectedOptionIds?: string[]
   groupName?: string
+  destination?: string
+  discountAmount?: number
+  discountReason?: string
+  paymentDeadline?: string
   attachedProducts?: Array<{id:string;name:string;category:string;price:number}>
   pricingSnapshot?: BookingPricingSnapshot
 }

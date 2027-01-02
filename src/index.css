@@ -5306,6 +5306,7 @@
 .lead-status-contacted { --lead-status-bg:var(--info-fill); --lead-status-border:var(--info-border); --lead-status-fg:var(--info-text); }
 .lead-status-follow-up-required { --lead-status-bg:var(--warning-fill); --lead-status-border:var(--warning-border); --lead-status-fg:var(--warning-text); }
  .lead-status-interested { --lead-status-bg:var(--success-fill); --lead-status-border:var(--success-border); --lead-status-fg:var(--success-text); }
+.lead-status-converted { --lead-status-bg:var(--success-fill); --lead-status-border:var(--success-border); --lead-status-fg:var(--success-text); }
 .lead-status-nurture { --lead-status-bg:color-mix(in srgb,#8B5CF6 14%,var(--surface)); --lead-status-border:color-mix(in srgb,#8B5CF6 38%,var(--border)); --lead-status-fg:color-mix(in srgb,#8B5CF6 72%,var(--text)); }
 .lead-status-not-interested { --lead-status-bg:var(--neutral-fill); --lead-status-border:var(--neutral-border); --lead-status-fg:var(--neutral-text); }
 .lead-status-lost { --lead-status-bg:var(--danger-fill); --lead-status-border:var(--danger-border); --lead-status-fg:var(--danger-text); }

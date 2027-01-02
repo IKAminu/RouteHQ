@@ -284,9 +284,10 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
       const partySize = Number(values.partySize || 1)
       const status = (values.status || 'Draft') as Booking['status']
       const selectedIds = (values.selectedOptionIds || '').split(',').map(value => value.trim()).filter(Boolean)
-      const basePricePerTraveller = selectedPackage?.departures?.find(departure => departure.id === values.departureId)?.price ?? selectedPackage?.price ?? Number(values.agreedPrice || values.amount) / partySize
-      const addOnsPerTraveller = (selectedPackage?.options || []).filter(option => selectedIds.includes(option.id)).reduce((sum, option) => sum + option.price, 0)
+      const agreedTotal = Number(values.agreedPrice || values.amount)
       const productsTotal = (() => { try { return (JSON.parse(values.attachedProductsJson || '[]') as Array<{price?:number}>).reduce((sum,item)=>sum+Number(item.price||0),0) } catch { return 0 } })()
+      const basePricePerTraveller = selectedPackage ? (selectedPackage.departures?.find(departure => departure.id === values.departureId)?.price ?? selectedPackage.price) : Math.max(0,(agreedTotal-productsTotal)/partySize)
+      const addOnsPerTraveller = (selectedPackage?.options || []).filter(option => selectedIds.includes(option.id)).reduce((sum, option) => sum + option.price, 0)
       const calculatedTotal = (basePricePerTraveller + addOnsPerTraveller) * partySize + productsTotal
       const agreedTotal = Number(values.agreedPrice || values.amount)
       const bookingId = id()
@@ -533,7 +534,9 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
         if (nextPartySize < existingTravellers.length) return
         const selectedPackage = packages.find(item => item.id === existing.packageId)
         const selectedIds = (values.selectedOptionIds || '').split(',').map(value => value.trim()).filter(Boolean)
-        const basePricePerTraveller = selectedPackage?.departures?.find(departure => departure.id === values.departureId)?.price ?? selectedPackage?.price ?? Number(values.agreedPrice) / nextPartySize
+        const agreedTotal = Number(values.agreedPrice)
+        const productsTotal = attachedProducts.reduce((sum,item)=>sum+Number(item.price||0),0)
+        const basePricePerTraveller = selectedPackage ? (selectedPackage.departures?.find(departure => departure.id === values.departureId)?.price ?? selectedPackage.price) : Math.max(0,(agreedTotal-productsTotal)/nextPartySize)
         const addOnsPerTraveller = (selectedPackage?.options || []).filter(option => selectedIds.includes(option.id)).reduce((sum, option) => sum + option.price, 0)
         const agreedTotal = Number(values.agreedPrice)
         const calculatedTotal = (basePricePerTraveller + addOnsPerTraveller) * nextPartySize
